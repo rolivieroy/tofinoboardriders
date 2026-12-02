@@ -74,9 +74,9 @@ service cloud.firestore {
       function meetOpen() { return getAfter(/databases/$(database)/documents/meets/$(meetId)).data.status != 'closed'; }
 
       allow read: if true;
-      allow create: if isJudge();
+      allow create: if isJudge() && seat() <= 1;
       allow update: if isJudge() && (
-        changed().hasOnly(['title', 'date', 'beach']) ||
+        (changed().hasOnly(['title', 'date', 'beach']) && seat() <= 1) ||
         (changed().hasOnly(['live']) && seat() <= 1) ||
         isOrganizer());
       allow delete: if isOrganizer();
@@ -89,11 +89,11 @@ service cloud.firestore {
 
       match /heats/{heatId} {
         allow read: if true;
-        allow create: if isJudge() && meetOpen();
+        allow create: if isJudge() && seat() <= 1 && meetOpen();
         allow delete: if isOrganizer();
         allow update: if isJudge() && (
-          // names of surfers: any judge, while the heat is not closed
-          (changed().hasOnly(['s']) && resource.data.status != 'closed') ||
+          // names of surfers: Judge 1 or the organizer, while the heat is not closed
+          (seat() <= 1 && changed().hasOnly(['s']) && resource.data.status != 'closed') ||
           // a judge's own scores
           (seat() >= 1 && changed().hasOnly(['j' + string(seat())]) && resource.data.status != 'closed') ||
           // the head judge or organizer: official wave scores, heat status

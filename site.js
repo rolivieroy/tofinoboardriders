@@ -6,7 +6,7 @@
   var CONFIG = {
     // The Web app URL from Google Apps Script (see Code.gs for the steps).
     endpoint: "https://script.google.com/macros/s/AKfycbzAkq5uPup8Z5TqHWFrdz2KxmgqjgiqG7H-D3yvrS87X45WgkcLJEKRJbgx2DNTbzud/exec",
-    divisions: ["Open Men", "Open Women", "Masters Men", "Masters Women", "U18 Boys", "U18 Girls", "U14 Boys", "U14 Girls"],
+    divisions: ["U12 Girls", "U12 Boys", "U14 Girls", "U14 Boys", "U18 Girls", "U18 Boys", "Women 20-30", "Men 20-30", "Women 30+", "Men 30+", "Open Women", "Open Men", "Masters Women", "Masters Men"],
     // Shown until the Google Sheet answers, and if it can't be reached. After setup, the sheet is the source of truth.
     meet: { title: "December meet", date: "", time: "9:00 am", beach: "Beach to be announced", note: "The beach is posted on Instagram at first light on meet day.", signupOpen: true },
     // Firebase (free) holds the scores. Paste the values from Firebase console > Project settings > Your apps > Web app.

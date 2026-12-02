@@ -234,7 +234,7 @@
       var bar = el("div", "jbar"), who = el("span", "jwho" + (seat ? " seat" + seat : ""), seatName()), acts = el("span", "jacts");
       var nb = el("button", "ghost small", "New meet"); nb.type = "button"; nb.addEventListener("click", function () { form = { mode: "new" }; draw(); });
       var out = el("button", "ghost small", "Log out"); out.type = "button"; out.addEventListener("click", logout);
-      acts.appendChild(nb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
+      if (isHead()) acts.appendChild(nb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
       if (form) return drawForm();
       setTitle();
       var open = openMeets();
@@ -262,7 +262,7 @@
         box.appendChild(tabRow(open.map(function (x) { return { id: x.id, label: x.title, sub: shortDate(x.date) }; }), pick.meet, "Meets", function (id) { pick.meet = id; pick.div = ""; pick.heat = ""; editing = null; draw(); }));
         box.appendChild(el("p", "when", [fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       } else box.appendChild(el("p", "when", [m.title, fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
-      var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb);
+      if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
       box.appendChild(el("p", "level", "Category"));
       box.appendChild(tabRow(divs.map(function (x) { return { id: x.name, label: x.name }; }), pick.div, "Categories", function (id) { pick.div = id; pick.heat = ""; editing = null; draw(); }));
       box.appendChild(el("p", "level", "Heat"));
@@ -459,7 +459,7 @@
     function surferCard(heat, s) {
       var c = el("div", "jcard" + (s.rank === 1 ? " lead" : "")), top = el("div", "jtop");
       var rk = el("span", "rk", s.rank ? String(s.rank) : "–"), who = el("div", "who");
-      var ro = heat.status === "closed", editName = !ro && editing && editing.kind === "name" && editing.id === s.id;
+      var ro = heat.status === "closed", canName = !ro && isHead(), editName = canName && editing && editing.kind === "name" && editing.id === s.id;
       if (editName) {
         var ni = inputBox("jn-" + s.id, s.name, "Surfer name"); who.appendChild(ni);
         var go = function () { saveName(s, ni.value); };
@@ -470,8 +470,8 @@
         r.appendChild(btn("Cancel", "ghost", function () { editing = null; renderHeat(); }));
         who.appendChild(r);
       } else {
-        var nm = ro ? el("span", "nm-btn", s.name) : el("button", "nm-btn", s.name); nm.type = "button"; nm.disabled = busy; nm.title = "Tap to rename or remove";
-        if (!ro) nm.addEventListener("click", function () { editing = { kind: "name", id: s.id }; focusId = "jn-" + s.id; renderHeat(); });
+        var nm = !canName ? el("span", "nm-btn", s.name) : el("button", "nm-btn", s.name); nm.type = "button"; nm.disabled = busy; nm.title = "Tap to rename or remove";
+        if (canName) nm.addEventListener("click", function () { editing = { kind: "name", id: s.id }; focusId = "jn-" + s.id; renderHeat(); });
         who.appendChild(nm);
         if (heat.status === "live" && s.rank === 1 && s.lead != null && heat.surfers.length > 1) who.appendChild(el("small", "note-lead", "Leads by " + score(s.lead)));
         if (heat.status === "live" && s.needed != null) who.appendChild(el("small", "note-need", "Needs " + score(s.needed)));
@@ -549,9 +549,9 @@
         box.appendChild(el("p", "hint", "Set the heat to Live when it starts. It then shows on the Live page, and every score you add appears there within a second or two."));
       } else box.appendChild(el("p", "hint", "This heat is closed. Scores and names are locked until it is reopened."));
       var st = el("p", "jnote" + (noteBad ? " bad" : ""), note); st.setAttribute("role", "status"); box.appendChild(st);
-      if (!heat.surfers.length) box.appendChild(el("p", "hint", "No surfers in this heat yet. Add the first one below."));
+      if (!heat.surfers.length) box.appendChild(el("p", "hint", isHead() ? "No surfers in this heat yet. Add the first one below." : "No surfers in this heat yet. Judge 1 adds the surfers."));
       heat.surfers.forEach(function (s) { box.appendChild(surferCard(heat, s)); });
-      if (!closed) {
+      if (!closed && isHead()) {
         var addRow = el("div", "jrow jadd"), ai = inputBox("jAddName", "", "Add a surfer (name)"), addGo = function () { addSurfer(ai.value); };
         onEnter(ai, addGo); addRow.appendChild(ai); addRow.appendChild(btn("Add surfer", "", addGo)); box.appendChild(addRow);
       }
