@@ -53,6 +53,6 @@ Replace the files in the GitHub repo with the ones in this folder (new: `fb.js`,
 Notes: cancelling asks for name and email and says "if that rider was signed up, it is cancelled" (the public cannot read the list, so it cannot say more). Old sign-ups and newsletter rows in the Sheet were not copied; there was only one test sign-up (already cancelled) and one newsletter address.
 
 ## Latest changes (no new rules needed)
-- New pages: `index.html` is now the Home page, the old sign-up page is `signup.html`, and `admin.html` is the organizer Admin page (reach it from the Judges page after logging in as Organizer, or type /admin.html).
-- Upload every file in this folder to the repo (new files: `signup.html`, `admin.html`; `index.html` is replaced).
+- `index.html` is now the Home page with the sign-up form on it (there is no separate sign-up page any more). `admin.html` is the organizer Admin page, linked from the site footer and the Judges page.
+- Upload every file in this folder to the repo (new file: `admin.html`; `index.html` is replaced). If an old `signup.html` is in the repo, delete it.
 - Admin > Old results > "Add October and November results" adds those two meets (finishing order only). Run it once.

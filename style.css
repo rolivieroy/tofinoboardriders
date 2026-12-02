@@ -253,3 +253,7 @@ a[hidden] { display: none !important; }
 .jdots i.on.me { background: var(--accent); border-color: var(--accent); }
 .jchip.waiting { border-style: dashed; color: var(--muted); }
 .jchip.best .jdots i { border-color: #0D2230; } .jchip.best .jdots i.on { background: #0D2230; }
+.site-foot { color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.foot-links { display: inline-flex; gap: 14px; }
+.foot-links a { color: var(--muted); }
+.foot-links a.admin-link { font-size: 0.78rem; opacity: 0.8; }
