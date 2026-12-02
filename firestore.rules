@@ -37,6 +37,39 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+
+    // the sign-up page: anyone can sign up or cancel; only the organizer can read the list
+    match /site/{d} {
+      allow read: if true;
+      allow write: if isOrganizer();
+    }
+    match /signups/{id} {
+      function okSignup() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['meet', 'name', 'division', 'email', 'phone', 'ecName', 'ecPhone', 'notes', 'created'])
+          && d.meet is string && d.meet.size() <= 100
+          && d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+          && d.division is string && d.division.size() >= 1 && d.division.size() <= 40
+          && d.email is string && d.email.size() <= 100 && d.email.matches('.+@.+[.].+')
+          && d.phone is string && d.phone.size() <= 30
+          && d.ecName is string && d.ecName.size() >= 2 && d.ecName.size() <= 60
+          && d.ecPhone is string && d.ecPhone.size() <= 30
+          && d.notes is string && d.notes.size() <= 500;
+      }
+      allow create: if okSignup();
+      allow read, update: if isOrganizer();
+      allow delete: if true;
+    }
+    match /subscribers/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'consent', 'consentText', 'created'])
+        && request.resource.data.consent == true
+        && request.resource.data.email is string && request.resource.data.email.size() <= 100 && request.resource.data.email.matches('.+@.+[.].+')
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.consentText is string && request.resource.data.consentText.size() <= 300;
+      allow read, update: if isOrganizer();
+      allow delete: if true;
+    }
+
     match /meets/{meetId} {
       function meetOpen() { return getAfter(/databases/$(database)/documents/meets/$(meetId)).data.status != 'closed'; }
 

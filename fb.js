@@ -215,6 +215,39 @@
   F.deleteMeet = ready(function (meetId, heatIds) {
     return F.deleteHeats(meetId, heatIds).then(function () { return S.deleteDoc(ref("meets", meetId, "snap", "s")).catch(function () {}); }).then(function () { return S.deleteDoc(ref("meets", meetId)); });
   });
+
+  /* ---------- sign-up page, newsletter, sign-up lists ---------- */
+  // Document ids are a hash of the details, so a rider can cancel without anyone being able to read the list.
+  T.hash = function (text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  };
+  function norm(s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  T.signupId = function (meet, name, email) { return T.hash("signup|" + norm(meet) + "|" + norm(name) + "|" + norm(email)); };
+  T.subId = function (email) { return T.hash("news|" + norm(email)); };
+  F.getSite = ready(function () { return S.getDoc(ref("site", "meet")).then(function (d) { return d.exists() ? d.data() : null; }).catch(function () { return null; }); });
+  F.setSite = ready(function (info) { return S.setDoc(ref("site", "meet"), info); });
+  F.signup = ready(function (id, data) { return S.setDoc(ref("signups", id), data); });
+  F.cancelSignup = ready(function (id) { return S.deleteDoc(ref("signups", id)); });
+  F.subscribe = ready(function (id, data) { return S.setDoc(ref("subscribers", id), data); });
+  F.unsubscribe = ready(function (id) { return S.deleteDoc(ref("subscribers", id)); });
+  F.listenList = function (name, cb) { // organizer only: signups or subscribers
+    var stop = function () {}, dead = false;
+    T.ready.then(function () {
+      if (dead) return;
+      stop = S.onSnapshot(col(name), function (snap) { cb(snap.docs.map(withId)); }, function () { cb(null, true); });
+    });
+    return function () { dead = true; stop(); };
+  };
+  F.deleteListItem = ready(function (name, id) { return S.deleteDoc(ref(name, id)); });
+  // One-time move of an old meet from the Google Sheet: the meet and its saved results copy.
+  F.importMeet = ready(function (info, divisions) {
+    var id = newId(), b = S.writeBatch(db);
+    b.set(ref("meets", id), { title: info.title || "Club meet", date: info.date, beach: info.beach || "", status: "closed", live: false, created: Date.now() });
+    b.set(ref("meets", id, "snap", "s"), { json: JSON.stringify({ divisions: divisions }) });
+    return b.commit().then(function () { return id; });
+  });
   T.dateOk = dateOk;
 
   /* ---------- the Live menu tab, for pages that do not load the database library ---------- */

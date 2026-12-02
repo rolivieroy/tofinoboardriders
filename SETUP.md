@@ -1,6 +1,6 @@
 # Tofino Boardriders Club: Firebase live scoring, setup (about 15 minutes, free)
 
-Sign-ups, cancel and newsletter still use your Google Sheet and Apps Script, unchanged. Only scores, Live, Results and the judges' page move to Firebase.
+Everything now runs on Firebase: scores, Live, Results, sign-ups, cancel, newsletter and the home page details. The Google Sheet is only used once, to copy your old meets across.
 
 ## 1. Create the Firebase project
 1. Go to console.firebase.google.com, sign in with the club's Google account, "Add project", name it (for example tofino-boardriders). Turn Google Analytics off.
@@ -40,3 +40,14 @@ Replace the files in the GitHub repo with the ones in this folder (new: `fb.js`,
 - Scores no longer live in a Google Sheet. Old Sheets meets still show on Results. An export-to-Sheet button can be added later.
 - Free (Spark) limits: 50k reads and 20k writes per day. A meet uses a small fraction.
 - The old Sheets-only version stays untouched in its own folder as a fallback.
+
+
+## Moving to the all-Firebase version (if you already did the steps above)
+1. Firestore Database > Rules: paste the new `firestore.rules` again and Publish (it adds sign-ups and newsletter).
+2. Upload the new files to the GitHub repo (new file: `admin.js`).
+3. Open judge.html, log in as Organizer, scroll down to **Sign-ups, newsletter and sign-up page** and open it.
+4. Fill in the meet name, date, time, beach and note, then **Save sign-up page**. The home page now shows these.
+5. Tap **Import past meets**. This copies October, November and any other finished meets from the old sheet into Firebase (it uses the Apps Script link left in site.js; you can delete that link afterwards). Safe to run twice.
+6. Sign-up list, newsletter list and CSV downloads are in the same panel.
+
+Notes: cancelling asks for name and email and says "if that rider was signed up, it is cancelled" (the public cannot read the list, so it cannot say more). Old sign-ups and newsletter rows in the Sheet were not copied; there was only one test sign-up (already cancelled) and one newsletter address.

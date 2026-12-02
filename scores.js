@@ -82,8 +82,6 @@
       else if (list) fbMeets = list;
       merge(); draw();
     });
-    // Older meets scored in the Google Sheet are still shown.
-    if (U.endpointReady()) U.getJSON("view=results").then(function (d) { legacy = (d.meets || []).map(function (m) { return Object.assign(m, { legacy: true, key: "L" + m.dateISO }); }); merge(); draw(); }).catch(function () {});
   })();
 
   /* ---------- Live ---------- */
@@ -195,7 +193,7 @@
       refresh();
     }
     function logout() {
-      F.logout().then(function () { me = null; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
+      F.logout().then(function () { if (window.TBC_ADMIN) TBC_ADMIN.reset(); me = null; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
     }
 
     /* -- what is on screen: always built from the latest data -- */
@@ -243,7 +241,7 @@
       if (!open.length) {
         var none = el("section", "panel"); none.appendChild(el("p", "hint", meets.length ? "No open meets. Tap New meet to create one." : "Loading…"));
         host.appendChild(none);
-        if (role === "organizer") host.appendChild(pastPanel());
+        if (role === "organizer") { host.appendChild(pastPanel()); if (window.TBC_ADMIN) host.appendChild(TBC_ADMIN.node()); }
         return;
       }
       var m = meetById(pick.meet);
@@ -271,7 +269,7 @@
       box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; confirmClose = false; draw(); }, "heats"));
       host.appendChild(box);
       var area = el("div", null); area.id = "jHeat"; host.appendChild(area);
-      if (role === "organizer") { host.appendChild(orgTools(m, d, h, divs)); host.appendChild(pastPanel()); }
+      if (role === "organizer") { host.appendChild(orgTools(m, d, h, divs)); host.appendChild(pastPanel()); if (window.TBC_ADMIN) host.appendChild(TBC_ADMIN.node()); }
       renderHeat();
     }
 

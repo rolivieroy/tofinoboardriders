@@ -69,7 +69,7 @@
       if (document.hidden || !window.TBC || !TBC.configured) return;
       TBC.anyLive().then(function (on) { memSet("islive", !!on); show(!!on); }).catch(function () {});
     }
-    setTimeout(check, 0); setInterval(check, 30000);
+    window.addEventListener("load", check); setInterval(check, 30000);
     document.addEventListener("visibilitychange", check);
   })();
   function loadingBox(text) {
@@ -130,26 +130,27 @@
     return null;
   }
 
-  /* ---------- talk to the Google Sheet ---------- */
-  async function send(payload) {
-    var res = await fetch(CONFIG.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-    return res.json();
-  }
+  /* ---------- talk to Firebase ---------- */
   var NET_ERR = "We could not reach the sign-up system. Check your connection and try again, or message the club on Instagram.";
   var NOT_CONNECTED = "This is not connected yet. Please message the club on Instagram.";
+  function fbReady() { return !!(window.TBC && TBC.configured); }
 
-  (async function loadMeet() {
-    if (!endpointReady() || !$("evTitle")) return;
-    try {
-      var d = await getJSON("view=meet");
-      if (d.meet) {
-        ["title", "time", "beach"].forEach(function (k) { if (typeof d.meet[k] === "string" && d.meet[k]) meet[k] = d.meet[k]; });
-        ["date", "note"].forEach(function (k) { if (typeof d.meet[k] === "string") meet[k] = d.meet[k]; });
-        if (typeof d.meet.signupOpen === "boolean") meet.signupOpen = d.meet.signupOpen;
-      }
-    } catch (e) { /* keep the built-in details */ }
-    finally { renderMeet(); }
-  })();
+  function afterLoad(fn) { if (document.readyState === "complete") fn(); else window.addEventListener("load", fn); }
+  afterLoad(function loadMeet() { // after fb.js has loaded
+    if (!$("evTitle") || !fbReady()) return;
+    TBC.fb.getSite().then(function (m) {
+      if (!m) return;
+      ["title", "time", "beach"].forEach(function (k) { if (typeof m[k] === "string" && m[k]) meet[k] = m[k]; });
+      ["date", "note"].forEach(function (k) { if (typeof m[k] === "string") meet[k] = m[k]; });
+      if (typeof m.signupOpen === "boolean") meet.signupOpen = m.signupOpen;
+    }).catch(function () { /* keep the built-in details */ }).then(renderMeet);
+  });
+
+  if ($("f-division")) {
+    var sel = $("f-division");
+    CONFIG.divisions.forEach(function (d) { var o = el("option", null, d); o.value = d; sel.appendChild(o); });
+  }
+  renderMeet();
 
   /* ---------- sign-up page ---------- */
   if ($("signupForm")) {
@@ -165,14 +166,17 @@
       if (!$("f-board").checked) return fail("Confirm that you ride a shortboard and can catch green waves and compete safely.", "f-board");
       if (val("f-ecname").length < 2) return fail("Enter an emergency contact name.", "f-ecname");
       if (digits(val("f-ecphone")) < 7) return fail("Enter an emergency contact phone number.", "f-ecphone");
-      if (!endpointReady()) return fail(NOT_CONNECTED);
+      if (!fbReady()) return fail(NOT_CONNECTED);
 
-      var payload = { type: "signup", meet: meetLabel(), name: val("f-name"), division: val("f-division"), email: val("f-email"), phone: val("f-phone"),
-        ecName: val("f-ecname"), ecPhone: val("f-ecphone"), notes: val("f-notes"), website: val("f-website") };
+      var payload = { meet: meetLabel(), name: val("f-name"), division: val("f-division"), email: val("f-email"), phone: val("f-phone"),
+        ecName: val("f-ecname"), ecPhone: val("f-ecphone"), notes: val("f-notes") };
       var btn = $("signupBtn"); btn.disabled = true; btn.textContent = "Signing up…";
       try {
-        var d = await send(payload);
-        if (!d || !d.ok) { $("signupError").textContent = (d && d.error) || "The sign-up did not save. Please try again."; return; }
+        if (!val("f-website")) { // hidden field: only bots fill it in
+          var sid = await TBC.signupId(payload.meet, payload.name, payload.email);
+          try { await TBC.fb.signup(sid, Object.assign({ created: Date.now() }, payload)); }
+          catch (x) { if (x && x.code === "permission-denied") { $("signupError").textContent = "That rider is already signed up for this meet with that email. To change something, cancel below and sign up again."; return; } throw x; }
+        }
         var ul = $("doneList"); ul.textContent = "";
         [["Meet", payload.meet], ["Rider", payload.name], ["Division", payload.division]].forEach(function (r) {
           var li = el("li"); li.appendChild(el("strong", null, r[0] + ": ")); li.appendChild(document.createTextNode(r[1])); ul.appendChild(li);
@@ -194,13 +198,12 @@
       var name = val("c-name"), email = val("c-email");
       if (name.length < 2) { err.textContent = "Enter the rider's name exactly as you signed up."; $("c-name").focus(); return; }
       if (!EMAIL.test(email)) { err.textContent = "Enter the email address you signed up with."; $("c-email").focus(); return; }
-      if (!endpointReady()) { err.textContent = NOT_CONNECTED; return; }
+      if (!fbReady()) { err.textContent = NOT_CONNECTED; return; }
       var btn = $("cancelBtn"); btn.disabled = true;
       try {
-        var d = await send({ type: "cancel", meet: meetLabel(), name: name, email: email });
-        if (!d || !d.ok) { err.textContent = (d && d.error) || "Could not cancel. Please try again."; return; }
+        await TBC.fb.cancelSignup(await TBC.signupId(meetLabel(), name, email));
         $("cancelDone").hidden = false;
-        $("cancelDone").textContent = "Cancelled. " + name + " is no longer signed up for " + meetLabel() + ".";
+        $("cancelDone").textContent = "Done. If " + name + " was signed up for " + meetLabel() + " with that email, the sign-up is cancelled.";
         $("c-name").value = ""; $("c-email").value = "";
       } catch (x) { err.textContent = NET_ERR; }
       finally { btn.disabled = false; }
@@ -215,11 +218,13 @@
       var email = val("n-email");
       if (!EMAIL.test(email)) { err.textContent = "Enter an email address that works, like name@example.com."; $("n-email").focus(); return; }
       if (!$("n-consent").checked) { err.textContent = "Tick the box to agree to get emails from the club."; $("n-consent").focus(); return; }
-      if (!endpointReady()) { err.textContent = NOT_CONNECTED; return; }
+      if (!fbReady()) { err.textContent = NOT_CONNECTED; return; }
       var btn = $("newsBtn"); btn.disabled = true; btn.textContent = "Subscribing…";
       try {
-        var d = await send({ type: "newsletter", name: val("n-name"), email: email, consent: true, consentText: $("consentText").textContent, website: val("n-website") });
-        if (!d || !d.ok) { err.textContent = (d && d.error) || "Could not subscribe. Please try again."; return; }
+        if (!val("n-website")) { // hidden field: only bots fill it in
+          try { await TBC.fb.subscribe(await TBC.subId(email), { name: val("n-name").slice(0, 60), email: email, consent: true, consentText: $("consentText").textContent.trim().slice(0, 300), created: Date.now() }); }
+          catch (x) { if (!(x && x.code === "permission-denied")) throw x; /* already subscribed */ }
+        }
         $("newsForm").hidden = true; $("newsDone").hidden = false; $("newsDone").textContent = "You are subscribed. We will email " + email + " with club news.";
       } catch (x) { err.textContent = NET_ERR; }
       finally { btn.disabled = false; btn.textContent = "Subscribe"; }
@@ -230,11 +235,10 @@
       var err = $("unsubError"); err.textContent = ""; $("unsubDone").hidden = true;
       var email = val("u-email");
       if (!EMAIL.test(email)) { err.textContent = "Enter the email address you subscribed with."; $("u-email").focus(); return; }
-      if (!endpointReady()) { err.textContent = NOT_CONNECTED; return; }
+      if (!fbReady()) { err.textContent = NOT_CONNECTED; return; }
       var btn = $("unsubBtn"); btn.disabled = true;
       try {
-        var d = await send({ type: "unsubscribe", email: email });
-        if (!d || !d.ok) { err.textContent = (d && d.error) || "Could not unsubscribe. Please try again."; return; }
+        await TBC.fb.unsubscribe(await TBC.subId(email));
         $("unsubDone").hidden = false; $("unsubDone").textContent = "Done. " + email + " will not get any more club emails.";
       } catch (x) { err.textContent = NET_ERR; }
       finally { btn.disabled = false; }
