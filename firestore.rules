@@ -46,14 +46,12 @@ service cloud.firestore {
     match /signups/{id} {
       function okSignup() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['meet', 'name', 'division', 'email', 'phone', 'ecName', 'ecPhone', 'notes', 'created'])
+        return d.keys().hasOnly(['meet', 'name', 'division', 'email', 'phone', 'notes', 'created'])
           && d.meet is string && d.meet.size() <= 100
           && d.name is string && d.name.size() >= 2 && d.name.size() <= 60
           && d.division is string && d.division.size() >= 1 && d.division.size() <= 40
           && d.email is string && d.email.size() <= 100 && d.email.matches('.+@.+[.].+')
           && d.phone is string && d.phone.size() <= 30
-          && d.ecName is string && d.ecName.size() >= 2 && d.ecName.size() <= 60
-          && d.ecPhone is string && d.ecPhone.size() <= 30
           && d.notes is string && d.notes.size() <= 500;
       }
       allow create: if okSignup();

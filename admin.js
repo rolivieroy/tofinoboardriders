@@ -101,8 +101,8 @@
       top.appendChild(el("div", "adm-total", String(list.length))); var tl = el("div"); tl.appendChild(el("strong", null, list.length === 1 ? "rider signed up" : "riders signed up")); tl.appendChild(el("small", null, pickMeet)); top.appendChild(tl);
       var tools = el("div", "jrow");
       tools.appendChild(btn("Download CSV", "ghost small", function () {
-        var rows = [["Received", "Meet", "Division", "Name", "Email", "Phone", "Emergency contact", "Emergency phone", "Notes"]];
-        sorted(list).forEach(function (s) { rows.push([stamp(s.created), s.meet, s.division, s.name, s.email, s.phone, s.ecName, s.ecPhone, s.notes]); });
+        var rows = [["Received", "Meet", "Division", "Name", "Email", "Phone", "Notes"]];
+        sorted(list).forEach(function (s) { rows.push([stamp(s.created), s.meet, s.division, s.name, s.email, s.phone, s.notes]); });
         download("signups.csv", csv(rows));
       }));
       var all = btn("Copy all names", "ghost small", function () { copy(groups(list).map(function (g) { return g.name + "\n" + g.riders.map(function (r) { return r.name; }).join("\n"); }).join("\n\n"), all); });
@@ -120,7 +120,7 @@
           var li = el("li"), line = el("div", "adm-rider"), n = el("span", "adm-name", s.name);
           var more = el("details", "adm-more"); more.appendChild(el("summary", null, "Details"));
           var dl = el("dl", "adm-dl");
-          [["Email", s.email], ["Phone", s.phone || "none"], ["Emergency contact", s.ecName + (s.ecPhone ? " · " + s.ecPhone : "")], ["Notes", s.notes || "none"], ["Signed up", stamp(s.created)]].forEach(function (r) { dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
+          [["Email", s.email], ["Phone", s.phone || "none"], ["Notes", s.notes || "none"], ["Signed up", stamp(s.created)]].forEach(function (r) { dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
           more.appendChild(dl);
           var id = s.id, del = btn(confirm === id ? "Tap again to remove" : "Remove", "ghost small danger", function () {
             if (confirm !== id) { confirm = id; return draw(); }

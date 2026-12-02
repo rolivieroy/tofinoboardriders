@@ -7,7 +7,7 @@
   var WAVES = 15, SEATS = 4;
 
   // What a new meet is built from: divisions in this order, each with these heats (edit to change the template).
-  T.DIVISIONS = ["U12 Girls", "U12 Boys", "U14 Girls", "U14 Boys", "U18 Girls", "U18 Boys", "Women 20-30", "Men 20-30", "Women 30+", "Men 30+", "Open Women", "Open Men", "Masters Women", "Masters Men"];
+  T.DIVISIONS = ["U14 Girls", "U14 Boys", "U18 Girls", "U18 Boys", "Open Women", "Open Men", "Masters Women", "Masters Men"];
   T.HEATS = ["Quarter-Final Heat 1", "Quarter-Final Heat 2", "Quarter-Final Heat 3", "Quarter-Final Heat 4", "Semi-Final Heat 1", "Semi-Final Heat 2", "Finals"];
   T.MIN_JUDGES = 3; // a wave counts once this many judges have scored it (a meet can change it with its own "min" setting)
 
