@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live scoring | Tofino Boardriders Club</title>
+<meta name="description" content="Live heat scores from Tofino Boardriders Club meets. Best two waves count.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero compact">
+  <div class="in">
+    <div class="top">
+      <p class="eyebrow">Tofino Boardriders Club</p>
+      <div class="vests" aria-hidden="true"><i style="background:#D4402B"></i><i style="background:#2A6FDB"></i><i style="background:#F5F5F5"></i><i style="background:#F2B134"></i></div>
+    </div>
+    <h1>Live scoring</h1>
+    <p class="live-meta" id="liveTitle"></p>
+  </div>
+</header>
+
+<nav class="in tabs" aria-label="Pages">
+  <a href="index.html">Sign up</a>
+  <a href="live.html" aria-current="page">Live</a>
+  <a href="results.html">Results</a>
+  <a href="newsletter.html">Newsletter</a>
+  <a href="judge.html">Score entry</a>
+  <a href="https://www.instagram.com/tofinoboardridersclub" rel="noopener">Instagram</a>
+</nav>
+
+<main class="in">
+  <p class="page-intro">Scores update by themselves while the judges work. Each surfer's best two waves are added together. Tap a name to see every wave. <span id="liveStamp"></span></p>
+  <div id="liveList" class="stack" style="gap:1.5rem"><section class="panel"><div class="loading" role="status"><span class="spin" aria-hidden="true"></span>Loading scores…</div></section></div>
+
+  <footer>Tofino Boardriders Club. Friendly heats, no prizes.</footer>
+</main>
+
+<script src="site.js"></script>
+<script src="fb.js"></script>
+<script src="scores.js"></script>
+</body>
+</html>

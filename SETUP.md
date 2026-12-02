@@ -1,0 +1,42 @@
+# Tofino Boardriders Club: Firebase live scoring, setup (about 15 minutes, free)
+
+Sign-ups, cancel and newsletter still use your Google Sheet and Apps Script, unchanged. Only scores, Live, Results and the judges' page move to Firebase.
+
+## 1. Create the Firebase project
+1. Go to console.firebase.google.com, sign in with the club's Google account, "Add project", name it (for example tofino-boardriders). Turn Google Analytics off.
+2. Build > **Firestore Database** > Create database > Production mode > pick a Canadian region (northamerica-northeast1 Montreal or northamerica-northeast2 Toronto).
+3. Build > **Authentication** > Get started > Sign-in method > enable **Anonymous**.
+4. Authentication > Settings > Authorized domains > add `rolivieroy.github.io`.
+
+## 2. Set the two codes (the passwords)
+Firestore Database > Data > Start collection:
+- Collection ID: `config`
+- Document ID: `codes`
+- Fields (strings): `judge` = the judges' code, `organizer` = the organizer code
+
+Nobody can read this document from the website; the rules only compare what a judge types against it.
+
+## 3. Paste the rules
+Firestore Database > Rules > replace everything with the contents of `firestore.rules` > Publish.
+
+## 4. Connect the site
+Project settings (gear) > Your apps > Web (`</>`) > register app > copy the config. In `site.js`, fill in the `firebase: { ... }` line in CONFIG with apiKey, authDomain, projectId, appId. (These values are not secret; the rules are the protection.)
+
+## 5. Upload
+Replace the files in the GitHub repo with the ones in this folder (new: `fb.js`, `scores.js`, `firestore.rules` is only for reference). Keep the Apps Script as is.
+
+## Dry-run checklist (do this once before a real meet)
+1. Open judge.html, tap Organizer, wrong code gives an error, right code logs in.
+2. New meet > heat QF1 > add 3 surfers.
+3. On 4 phones open judge.html?seat=1 .. ?seat=4 and log in with the judges' code.
+4. Judge 1 sets the heat Live. Judges 2-4 see it say Live and no status buttons.
+5. Each judge scores Wave 1 for one surfer. Open live.html: nothing official until the 3rd score, then the average appears within a second or two.
+6. Judge 1: tap a wave > "Set for all judges" overrides it.
+7. Finish the heat; results.html shows it. Close the meet (organizer); reload results.html, still there. Reopen, then delete the test meet.
+8. Menu: the Live tab appears only while a heat is live.
+
+## Honest caveats
+- I tested everything against a simulated Firebase here, not the real one or the real rules engine. The checklist above is how we find any difference. If something is denied, the page says "You do not have permission"; send me what you did and I will fix the rules.
+- Scores no longer live in a Google Sheet. Old Sheets meets still show on Results. An export-to-Sheet button can be added later.
+- Free (Spark) limits: 50k reads and 20k writes per day. A meet uses a small fraction.
+- The old Sheets-only version stays untouched in its own folder as a fallback.

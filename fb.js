@@ -1,0 +1,229 @@
+/* Tofino Boardriders Club: the Firebase data layer (live scores). Loaded by the Live, Results and Score entry pages.
+   Everything the pages need from the database goes through window.TBC. The Firebase settings are in site.js (CONFIG.firebase). */
+(function () {
+  "use strict";
+  var T = window.TBC = window.TBC || {};
+  var VERSION = "10.12.2", BASE = "https://www.gstatic.com/firebasejs/" + VERSION + "/";
+  var WAVES = 15, SEATS = 4;
+
+  // What a new meet is built from: divisions in this order, each with these heats (edit to change the template).
+  T.DIVISIONS = ["U14 Girls", "U14 Boys", "U18 Boys", "Women 20-30", "Women 30+", "Open Men"];
+  T.HEATS = ["Quarter-Final Heat 1", "Quarter-Final Heat 2", "Quarter-Final Heat 3", "Quarter-Final Heat 4", "Semi-Final Heat 1", "Semi-Final Heat 2", "Finals"];
+  T.MIN_JUDGES = 3; // a wave counts once this many judges have scored it (a meet can change it with its own "min" setting)
+
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function num(x) { return typeof x === "number" && isFinite(x) && x >= 0 && x <= 10 ? x : null; }
+  function newId() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3); }
+  T.newId = newId;
+
+  /* ---------- scoring (the same rules the Google Sheet used) ---------- */
+  // One heat document -> the heat as people see it. `seat` (1 to 4) adds that judge's own scores for the judges' screen.
+  T.heatView = function (id, h, min, seat) {
+    var out = { id: id, division: h.division || "", heat: h.name || "", status: h.status || "", di: h.di || 0, hi: h.hi || 0, surfers: [], min: min };
+    var sids = Object.keys(h.s || {}).sort(function (a, b) { return (h.s[a].o || 0) - (h.s[b].o || 0) || (a < b ? -1 : 1); });
+    sids.forEach(function (sid) {
+      var info = h.s[sid], ov = (h.ov || {})[sid] || [], cols = [];
+      for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
+      var waves = [], j = [], avg = [], n = [], anyJ = false;
+      for (var k = 0; k < WAVES; k++) {
+        var vals = [], cnt = 0, sum = 0, row = [];
+        for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; } }
+        var o = ov[k], official = null;
+        if (typeof o === "number" && o >= 0) official = r2(o);
+        else if (o === -1) official = null;
+        else if (cnt >= min) official = r2(sum / cnt);
+        avg.push(official); n.push(cnt);
+        if (official !== null) { waves.push(official); j.push(row); }
+      }
+      var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null };
+      if (anyJ) s.j = j;
+      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = top + 1; }
+      out.surfers.push(s);
+    });
+    T.scoreHeat(out);
+    return out;
+  };
+  // Best two waves are added; ties go to the higher best wave, then the second best.
+  T.scoreHeat = function (h) {
+    h.surfers.forEach(function (s) {
+      var order = [], i;
+      for (i = 0; i < s.waves.length; i++) order.push(i);
+      order.sort(function (a, b) { return (s.waves[b] - s.waves[a]) || (a - b); });
+      s.best = order.slice(0, 2);
+      s.b1 = s.best.length > 0 ? s.waves[s.best[0]] : 0;
+      s.b2 = s.best.length > 1 ? s.waves[s.best[1]] : 0;
+      s.scored = s.waves.length > 0;
+      s.total = s.waves.length ? r2(s.b1 + s.b2) : 0;
+    });
+    var pos = h.surfers.map(function (s, i) { return { s: s, i: i }; });
+    pos.sort(function (a, b) { return ((b.s.scored ? 1 : 0) - (a.s.scored ? 1 : 0)) || (b.s.total - a.s.total) || (b.s.b1 - a.s.b1) || (b.s.b2 - a.s.b2) || (a.i - b.i); });
+    var rank = 0, prev = "";
+    pos.forEach(function (p, n) {
+      if (!p.s.scored) { p.s.rank = 0; return; }
+      var key = p.s.total + "|" + p.s.b1 + "|" + p.s.b2;
+      if (key !== prev) { rank = n + 1; prev = key; }
+      p.s.rank = rank;
+    });
+    h.surfers = pos.map(function (p) { return p.s; });
+    var scored = h.surfers.filter(function (s) { return s.scored; });
+    if (scored.length) {
+      var leader = scored[0], second = scored.length > 1 ? scored[1] : null;
+      leader.lead = r2(leader.total - (second ? second.total : 0));
+      if (h.status === "live") h.surfers.forEach(function (s) {
+        if (s.rank === 1 || !s.scored) return;
+        var needed = r2(leader.total - s.b1 + 0.01);
+        if (needed <= 10) s.needed = needed;
+      });
+    }
+  };
+  // The heat as the public pages show it (a closed heat counts as finished). Heats nobody has started are hidden (null).
+  T.publicHeat = function (v) {
+    var hasData = v.surfers.some(function (s) { return s.waves.length; });
+    var st = v.status === "live" ? "live" : (v.status === "complete" || v.status === "closed" || hasData) ? "complete" : "upcoming";
+    if (st === "upcoming" || !v.surfers.length) return null;
+    return { division: v.division, heat: v.heat, status: st, surfers: v.surfers.map(function (s) {
+      var o = { name: s.name, waves: s.waves, best: s.best, total: s.total, rank: s.rank };
+      if (s.lead != null) o.lead = s.lead; if (s.needed != null) o.needed = s.needed; if (s.j) o.j = s.j;
+      return o;
+    }) };
+  };
+  function finalHeat(name) { var s = String(name || "").toLowerCase(); return /final/.test(s) && !/semi|quarter|quater|1\/4|1\/2|eighth|round/.test(s); }
+  // A meet, with divisions in order and each division's heats: the final first, then semis, then earlier rounds.
+  T.publicMeet = function (meet, heats) {
+    var min = meet.min || T.MIN_JUDGES, divs = {}, order = [];
+    Object.keys(heats || {}).map(function (id) { return T.heatView(id, heats[id], min, 0); })
+      .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); })
+      .forEach(function (v) {
+        var p = T.publicHeat(v); if (!p) return;
+        if (!divs[v.division]) { divs[v.division] = { name: v.division, heats: [] }; order.push(v.division); }
+        divs[v.division].heats.push(p);
+      });
+    var divisions = order.map(function (n) { var d = divs[n]; d.heats = d.heats.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) { return (finalHeat(b.h.heat) ? 1 : 0) - (finalHeat(a.h.heat) ? 1 : 0) || a.i - b.i; }).map(function (x) { return x.h; }); return d; });
+    return { id: meet.id, dateISO: meet.date, title: meet.title || "Club meet", beach: meet.beach || "", divisions: divisions };
+  };
+
+  /* ---------- connection ---------- */
+  var cfg = window.TBC_FIREBASE || {}, S = null, db = null, auth = null, uid = "";
+  T.configured = !!(cfg.projectId && cfg.apiKey);
+  T.ready = null;
+  if (T.configured) T.ready = (function () {
+    return Promise.all([import(BASE + "firebase-app.js"), import(BASE + "firebase-firestore.js"), import(BASE + "firebase-auth.js")]).then(function (m) {
+      S = m[1]; var app = m[0].initializeApp(cfg);
+      db = S.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+      auth = m[2].getAuth(app);
+      return new Promise(function (resolve, reject) {
+        var done = false;
+        m[2].onAuthStateChanged(auth, function (u) { if (u && !done) { done = true; uid = u.uid; resolve(); } });
+        m[2].signInAnonymously(auth).catch(reject);
+      });
+    });
+  })();
+  function ref() { var a = [db]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return S.doc.apply(null, a); }
+  function col() { var a = [db]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return S.collection.apply(null, a); }
+  function ready(fn) { return function () { var a = arguments; return T.ready.then(function () { return fn.apply(null, a); }); }; }
+  function withId(d) { return Object.assign({ id: d.id }, d.data()); }
+
+  var F = T.fb = {};
+  /* ---------- logging in ---------- */
+  // The code is checked by the database's own rules; this never stores it on the device.
+  F.login = ready(function (code, seat, organizer) {
+    return Promise.resolve().then(function () { return S.setDoc(ref("judges", uid), { code: String(code), role: organizer ? "organizer" : "judge", seat: seat }); }).then(function () { return F.me(); })
+      .catch(function () { return null; });
+  });
+  F.me = ready(function () {
+    return S.getDoc(ref("judges", uid)).then(function (d) { return d.exists() ? { role: d.data().role, seat: d.data().seat } : null; }).catch(function () { return null; });
+  });
+  F.logout = ready(function () { return S.deleteDoc(ref("judges", uid)).catch(function () {}); });
+
+  /* ---------- reading ---------- */
+  // Meets, newest first. onlyOpen / limit keep the Live page small.
+  F.listenMeets = function (opts, cb) {
+    var stop = function () {}, dead = false;
+    T.ready.then(function () {
+      if (dead) return;
+      var parts = [col("meets")];
+      if (opts.onlyOpen) parts.push(S.where("status", "==", "open"));
+      stop = S.onSnapshot(S.query.apply(null, parts), function (snap) {
+        var list = snap.docs.map(withId).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+        cb(opts.limit ? list.slice(0, opts.limit) : list);
+      }, function () { cb(null, true); });
+    });
+    return function () { dead = true; stop(); };
+  };
+  F.listenHeats = function (meetId, cb) {
+    var stop = function () {}, dead = false;
+    T.ready.then(function () {
+      if (dead) return;
+      stop = S.onSnapshot(col("meets", meetId, "heats"), function (snap) {
+        var map = {}; snap.docs.forEach(function (d) { map[d.id] = d.data(); });
+        cb(map, snap.metadata.hasPendingWrites);
+      }, function () { cb(null, false, true); });
+    });
+    return function () { dead = true; stop(); };
+  };
+  F.heatIds = ready(function (meetId) { return S.getDocs(col("meets", meetId, "heats")).then(function (snap) { return snap.docs.map(function (d) { return d.id; }); }); });
+  F.getSnap = ready(function (meetId) {
+    return S.getDoc(ref("meets", meetId, "snap", "s")).then(function (d) { return d.exists() ? JSON.parse(d.data().json) : null; });
+  });
+
+  /* ---------- writing: every call returns a promise ---------- */
+  function heatDoc(division, di, name, hi) { return { division: division, di: di, name: name, hi: hi, status: "", s: {} }; }
+  function dateOk(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); }
+  F.createMeet = ready(function (info) {
+    var id = newId(), b = S.writeBatch(db);
+    b.set(ref("meets", id), { title: info.title, date: info.date, beach: info.beach || "", status: "open", live: false, created: Date.now() });
+    T.DIVISIONS.forEach(function (d, di) { T.HEATS.forEach(function (h, hi) { b.set(ref("meets", id, "heats", newId()), heatDoc(d, di, h, hi)); }); });
+    return b.commit().then(function () { return id; });
+  });
+  F.updateMeet = ready(function (id, info) { return S.updateDoc(ref("meets", id), { title: info.title, date: info.date, beach: info.beach || "" }); });
+  F.setLive = ready(function (id, on) { return S.updateDoc(ref("meets", id), { live: !!on }); });
+  F.setStatus = ready(function (meetId, heatId, status) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { status: status }); });
+  F.addSurfer = ready(function (meetId, heatId, sid, name, order) {
+    var u = {}; u["s." + sid] = { n: name, o: order }; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.renameSurfer = ready(function (meetId, heatId, sid, name) {
+    var u = {}; u["s." + sid + ".n"] = name; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.removeSurfer = ready(function (meetId, heatId, sid) {
+    var u = {}; u["s." + sid] = S.deleteField(); return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.setScores = ready(function (meetId, heatId, seat, sid, arr) { // a judge's own scores for one surfer
+    var u = {}; u["j" + seat + "." + sid] = arr.length ? arr : S.deleteField(); return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.setOverride = ready(function (meetId, heatId, sid, arr) { // the head judge's (or solo) official waves; -1 = no wave, null = use the average
+    var u = {}; u["ov." + sid] = arr; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.renameHeat = ready(function (meetId, heatId, name) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { name: name }); });
+  F.addHeat = ready(function (meetId, division, di, name, hi) { return S.setDoc(ref("meets", meetId, "heats", newId()), heatDoc(division, di, name, hi)); });
+  F.deleteHeat = ready(function (meetId, heatId) { return S.deleteDoc(ref("meets", meetId, "heats", heatId)); });
+  F.renameDivision = ready(function (meetId, heatIds, name) {
+    var b = S.writeBatch(db); heatIds.forEach(function (id) { b.update(ref("meets", meetId, "heats", id), { division: name }); }); return b.commit();
+  });
+  F.addDivision = ready(function (meetId, name, di) {
+    var b = S.writeBatch(db); T.HEATS.forEach(function (h, hi) { b.set(ref("meets", meetId, "heats", newId()), heatDoc(name, di, h, hi)); }); return b.commit();
+  });
+  F.deleteHeats = ready(function (meetId, heatIds) {
+    var b = S.writeBatch(db); heatIds.forEach(function (id) { b.delete(ref("meets", meetId, "heats", id)); }); return b.commit();
+  });
+  // Closing saves the finished meet as one document, so the public pages read one thing instead of every heat.
+  F.closeMeet = ready(function (meetId, snapshot) {
+    return S.setDoc(ref("meets", meetId, "snap", "s"), { json: JSON.stringify(snapshot) }).then(function () { return S.updateDoc(ref("meets", meetId), { status: "closed", live: false }); });
+  });
+  F.reopenMeet = ready(function (meetId) {
+    return S.updateDoc(ref("meets", meetId), { status: "open" }).then(function () { return S.deleteDoc(ref("meets", meetId, "snap", "s")).catch(function () {}); });
+  });
+  F.deleteMeet = ready(function (meetId, heatIds) {
+    return F.deleteHeats(meetId, heatIds).then(function () { return S.deleteDoc(ref("meets", meetId, "snap", "s")).catch(function () {}); }).then(function () { return S.deleteDoc(ref("meets", meetId)); });
+  });
+  T.dateOk = dateOk;
+
+  /* ---------- the Live menu tab, for pages that do not load the database library ---------- */
+  // One small request: is any meet marked live? (Allowed by the rules because meets are public.)
+  T.anyLive = function () {
+    if (!T.configured) return Promise.resolve(false);
+    var url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(cfg.projectId) + "/databases/(default)/documents:runQuery?key=" + encodeURIComponent(cfg.apiKey);
+    var body = { structuredQuery: { from: [{ collectionId: "meets" }], where: { fieldFilter: { field: { fieldPath: "live" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 1 } };
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(function (d) { return Array.isArray(d) && d.some(function (x) { return x.document; }); });
+  };
+})();

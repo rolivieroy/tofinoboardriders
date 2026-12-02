@@ -1,0 +1,74 @@
+rules_version = '2';
+// Tofino Boardriders Club: who can read and write what.
+// Paste this into Firebase console > Firestore Database > Rules, then Publish.
+//
+// Everyone can READ meets, heats and results. Writing needs a judge login:
+//   - A device logs in by writing its own record in "judges" with the code it typed. The write is only allowed if the code matches
+//     the secret document config/codes (fields: judge, organizer). Nobody can read that document from a browser or the page.
+//   - Seat 1 to 4 = judges 1 to 4. Seat 0 = organizer scoring on their own.
+//   - A judge can only change their own seat's scores. Only seat 1 (or the organizer) can start/finish heats or set a wave for everyone.
+//   - Only the organizer can rename or delete heats and divisions, close, reopen or delete a meet.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function judgeDoc() { return get(/databases/$(database)/documents/judges/$(request.auth.uid)); }
+    function isJudge() { return request.auth != null && exists(/databases/$(database)/documents/judges/$(request.auth.uid)); }
+    function isOrganizer() { return isJudge() && judgeDoc().data.role == 'organizer'; }
+    function seat() { return judgeDoc().data.seat; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // the secret codes: nobody can read or write them from the website
+    match /config/{any} { allow read, write: if false; }
+
+    // a device's login record
+    match /judges/{uid} {
+      function codes() { return get(/databases/$(database)/documents/config/codes).data; }
+      function validLogin() {
+        return request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['code', 'role', 'seat'])
+          && request.resource.data.seat is int
+          && request.resource.data.seat >= 0 && request.resource.data.seat <= 4
+          && ((request.resource.data.role == 'organizer' && request.resource.data.code == codes().organizer)
+              || (request.resource.data.role == 'judge' && request.resource.data.seat >= 1
+                  && (request.resource.data.code == codes().judge || request.resource.data.code == codes().organizer)));
+      }
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if validLogin();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /meets/{meetId} {
+      function meetOpen() { return getAfter(/databases/$(database)/documents/meets/$(meetId)).data.status != 'closed'; }
+
+      allow read: if true;
+      allow create: if isJudge();
+      allow update: if isJudge() && (
+        changed().hasOnly(['title', 'date', 'beach']) ||
+        (changed().hasOnly(['live']) && seat() <= 1) ||
+        isOrganizer());
+      allow delete: if isOrganizer();
+
+      // the saved copy of a closed meet
+      match /snap/{d} {
+        allow read: if true;
+        allow write: if isOrganizer();
+      }
+
+      match /heats/{heatId} {
+        allow read: if true;
+        allow create: if isJudge() && meetOpen();
+        allow delete: if isOrganizer();
+        allow update: if isJudge() && (
+          // names of surfers: any judge, while the heat is not closed
+          (changed().hasOnly(['s']) && resource.data.status != 'closed') ||
+          // a judge's own scores
+          (seat() >= 1 && changed().hasOnly(['j' + string(seat())]) && resource.data.status != 'closed') ||
+          // the head judge or organizer: official wave scores, heat status
+          (seat() <= 1 && changed().hasOnly(['ov']) && resource.data.status != 'closed') ||
+          (seat() <= 1 && changed().hasOnly(['status'])) ||
+          // organizer only: heat and division names, order
+          (isOrganizer() && changed().hasOnly(['name', 'division', 'di', 'hi'])));
+      }
+    }
+  }
+}
