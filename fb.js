@@ -24,10 +24,12 @@
     sids.forEach(function (sid) {
       var info = h.s[sid], ov = (h.ov || {})[sid] || [], cols = [];
       for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
-      var waves = [], j = [], avg = [], n = [], anyJ = false;
+      var waves = [], j = [], avg = [], n = [], pres = [], anyJ = false;
       for (var k = 0; k < WAVES; k++) {
         var vals = [], cnt = 0, sum = 0, row = [];
-        for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; } }
+        var who = [];
+        for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; who.push(q + 1); } }
+        pres.push(who);
         var o = ov[k], official = null;
         if (typeof o === "number" && o >= 0) official = r2(o);
         else if (o === -1) official = null;
@@ -37,7 +39,7 @@
       }
       var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null };
       if (anyJ) s.j = j;
-      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = top + 1; }
+      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
     });
     T.scoreHeat(out);

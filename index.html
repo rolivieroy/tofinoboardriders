@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tofino Boardriders Club</title>
-<meta name="description" content="Friendly local surf contests in Tofino, BC. Sign up for the next meet.">
+<meta name="description" content="Invest Local. Invest in the Future of Canadian Surfing. Friendly local surf contests in Tofino, BC.">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,93 +17,74 @@
 <header class="hero">
   <div class="in">
     <div class="top">
-      <p class="eyebrow">Tofino Boardriders Club</p>
+      <p class="eyebrow"><a class="homelink" href="index.html">Tofino Boardriders Club</a></p>
       <div class="vests" aria-hidden="true"><i style="background:#D4402B"></i><i style="background:#2A6FDB"></i><i style="background:#F5F5F5"></i><i style="background:#F2B134"></i></div>
     </div>
-    <p class="eyebrow" style="margin-bottom:6px;color:var(--vest)">Next meet</p>
-    <h1 id="evTitle">Club meet</h1>
-    <dl class="facts">
+    <h1>Invest Local</h1>
+    <p class="tagline">Invest in the Future of Canadian Surfing</p>
+    <p class="lead">Friendly local contests in Tofino, BC, where riders from the youngest grommets to the masters get a heat, a score and a place on the results board.</p>
+    <div class="row cta">
+      <a class="btn" href="signup.html">Sign up for the next meet</a>
+      <a class="btn ghost-btn" href="results.html">See past results</a>
+    </div>
+  </div>
+</header>
+
+<nav class="in tabs" aria-label="Pages">
+  <a href="index.html" aria-current="page">Home</a>
+  <a href="signup.html">Meet sign up</a>
+  <a href="results.html">Past results</a>
+  <a href="live.html" hidden>Live</a>
+  <a href="newsletter.html">Newsletter</a>
+  <a href="judge.html">Judges</a>
+  <a href="https://www.instagram.com/tofinoboardridersclub" rel="noopener">Instagram</a>
+</nav>
+
+<main class="in">
+  <section class="panel" id="nextMeet">
+    <p class="eyebrow accent">Next meet</p>
+    <h2 id="evTitle" class="pending">Club meet</h2>
+    <dl class="facts dark-on-light pending" id="evFacts">
       <div><dt>Date</dt><dd id="evDate">Date to be announced</dd></div>
       <div><dt>Beach</dt><dd id="evBeach">Beach to be announced</dd></div>
       <div><dt>Sign-up and first heat</dt><dd id="evTime">9:00 am</dd></div>
     </dl>
+    <p class="note-dark pending" id="evNote"></p>
+    <div class="row">
+      <a class="btn" id="homeSignup" href="signup.html">Sign up</a>
+      <a class="btn ghost-btn" href="live.html" id="homeLive" hidden>Watch live</a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>How a meet works</h2>
+    <ol class="steps">
+      <li><strong>Sign up.</strong> Online ahead of time, or on the beach at the start time. Everyone signs the club waiver at the beach before their first heat.</li>
+      <li><strong>Heats.</strong> Riders are placed into heats in their division. Shortboards, green waves only, compete safely.</li>
+      <li><strong>Scoring.</strong> Up to four judges score each wave. A surfer's best two waves are added together.</li>
+      <li><strong>Results.</strong> Watch heats live on this site, then find every finishing order under Past results.</li>
+    </ol>
     <ul class="rules">
       <li>Friendly heats, no prizes</li>
       <li>Shortboards</li>
       <li>Catch green waves, compete safely</li>
       <li>Ukee residents welcome</li>
     </ul>
-    <p class="note" id="evNote"></p>
-  </div>
-</header>
+  </section>
 
-<nav class="in tabs" aria-label="Pages">
-  <a href="index.html" aria-current="page">Sign up</a>
-  <a href="live.html">Live</a>
-  <a href="results.html">Results</a>
-  <a href="newsletter.html">Newsletter</a>
-  <a href="judge.html">Score entry</a>
-  <a href="https://www.instagram.com/tofinoboardridersclub" rel="noopener">Instagram</a>
-</nav>
+  <section class="panel">
+    <h2>Divisions</h2>
+    <p class="sub">Open to everyone, in the division that fits you.</p>
+    <ul class="chips" id="divChips"></ul>
+  </section>
 
-<main class="in">
-  <section class="panel" id="sign-up">
-    <div id="signupClosed" hidden>
-      <h2>Online sign-up is closed</h2>
-      <p class="sub" style="margin:0">Sign-up is on the beach at the start time above. Check Instagram for updates.</p>
+  <section class="panel">
+    <h2>Stay in the loop</h2>
+    <p class="sub" style="margin:0 0 1rem">Meet dates and beaches are posted on Instagram at first light on meet day. Join the newsletter to hear about the next one.</p>
+    <div class="row">
+      <a class="btn" href="newsletter.html">Join the newsletter</a>
+      <a class="btn ghost-btn" href="https://www.instagram.com/tofinoboardridersclub" rel="noopener">Follow on Instagram</a>
     </div>
-
-    <div id="signupOpen">
-      <h2>Sign up for the meet</h2>
-      <p class="sub">Sign up ahead of time so the heats are ready when you get to the beach. Signing up on the beach on the day is still fine.</p>
-      <div class="banner">Everyone signs the club waiver in person at the beach before their first heat. Under 19s need a parent or guardian to sign.</div>
-      <div class="banner" id="setupNote" hidden>Site setup needed: the owner has not yet added the sign-up link in site.js, so sign-ups cannot be saved.</div>
-
-      <form id="signupForm" novalidate>
-        <fieldset>
-          <legend>Rider</legend>
-          <div class="grid">
-            <div class="field full"><label for="f-name">Full name</label><input type="text" id="f-name" autocomplete="name"></div>
-            <div class="field"><label for="f-division">Division</label><select id="f-division"><option value="">Choose a division</option></select></div>
-            <div class="field"><label for="f-email">Email</label><input type="email" id="f-email" autocomplete="email" inputmode="email"></div>
-            <div class="field"><label for="f-phone">Phone <span class="hint">(optional)</span></label><input type="tel" id="f-phone" autocomplete="tel" inputmode="tel"></div>
-            <div class="field full"><label for="f-notes">Notes <span class="hint">(optional: allergies, injuries, anything the beach crew should know)</span></label><textarea id="f-notes"></textarea></div>
-            <div class="field full"><label class="check"><input type="checkbox" id="f-board"><span>I ride a shortboard, can catch green waves and can compete safely in heats.</span></label></div>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Emergency contact</legend>
-          <div class="grid">
-            <div class="field"><label for="f-ecname">Contact name</label><input type="text" id="f-ecname" autocomplete="off"></div>
-            <div class="field"><label for="f-ecphone">Contact phone</label><input type="tel" id="f-ecphone" autocomplete="off" inputmode="tel"></div>
-          </div>
-        </fieldset>
-        <div class="hp" aria-hidden="true"><label>Website <input type="text" id="f-website" tabindex="-1" autocomplete="off"></label></div>
-        <p class="err" id="signupError" role="alert"></p>
-        <button type="submit" id="signupBtn">Sign up</button>
-      </form>
-    </div>
-
-    <div id="signupDone" class="stack" hidden tabindex="-1">
-      <h2>You're signed up</h2>
-      <p class="sub" style="margin:0">The club has your sign-up. Check in at the beach at the start time and sign the waiver there.</p>
-      <ul class="sum" id="doneList"></ul>
-      <div class="row"><button type="button" class="ghost" id="againBtn">Sign up another rider</button></div>
-    </div>
-
-    <details class="cancel-box" id="cancelBox">
-      <summary>Need to cancel your sign-up?</summary>
-      <form id="cancelForm" class="stack" novalidate style="margin-top:10px">
-        <p class="hint" style="margin:0">Enter the rider's name and email exactly as you signed up. This cancels the sign-up for the meet shown above.</p>
-        <div class="grid">
-          <div class="field"><label for="c-name">Rider's full name</label><input type="text" id="c-name" autocomplete="off"></div>
-          <div class="field"><label for="c-email">Email</label><input type="email" id="c-email" autocomplete="email" inputmode="email"></div>
-        </div>
-        <p class="err" id="cancelError" role="alert"></p>
-        <p id="cancelDone" hidden style="margin:0"></p>
-        <div class="row"><button type="submit" class="ghost" id="cancelBtn">Cancel sign-up</button></div>
-      </form>
-    </details>
   </section>
 
   <footer>Tofino Boardriders Club. Your details go only to the club organizers for running meets.</footer>

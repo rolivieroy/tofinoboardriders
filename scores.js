@@ -74,7 +74,7 @@
       var title = el("h3", "heat-title", d.name + " · " + h.heat), b = badge(h); if (b) title.appendChild(b);
       box.appendChild(title);
       box.appendChild(heatList(h, open));
-      box.appendChild(el("p", "legend", "Best two waves (highlighted) are added for the heat score."));
+      if (h.status !== "placings") box.appendChild(el("p", "legend", "Best two waves (highlighted) are added for the heat score."));
       host.appendChild(box);
     }
     F.listenMeets({}, function (list, err) {
@@ -193,7 +193,7 @@
       refresh();
     }
     function logout() {
-      F.logout().then(function () { if (window.TBC_ADMIN) TBC_ADMIN.reset(); me = null; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
+      F.logout().then(function () { me = null; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
     }
 
     /* -- what is on screen: always built from the latest data -- */
@@ -234,6 +234,7 @@
       var bar = el("div", "jbar"), who = el("span", "jwho" + (seat ? " seat" + seat : ""), seatName()), acts = el("span", "jacts");
       var nb = el("button", "ghost small", "New meet"); nb.type = "button"; nb.addEventListener("click", function () { form = { mode: "new" }; draw(); });
       var out = el("button", "ghost small", "Log out"); out.type = "button"; out.addEventListener("click", logout);
+      if (role === "organizer") { var ad = el("a", "ghost small linkbtn", "Admin"); ad.href = "admin.html"; acts.appendChild(ad); }
       if (isHead()) acts.appendChild(nb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
       if (form) return drawForm();
       setTitle();
@@ -241,7 +242,7 @@
       if (!open.length) {
         var none = el("section", "panel"); none.appendChild(el("p", "hint", meets.length ? "No open meets. Tap New meet to create one." : "Loading…"));
         host.appendChild(none);
-        if (role === "organizer") { host.appendChild(pastPanel()); if (window.TBC_ADMIN) host.appendChild(TBC_ADMIN.node()); }
+        if (role === "organizer") host.appendChild(pastPanel());
         return;
       }
       var m = meetById(pick.meet);
@@ -269,7 +270,7 @@
       box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; confirmClose = false; draw(); }, "heats"));
       host.appendChild(box);
       var area = el("div", null); area.id = "jHeat"; host.appendChild(area);
-      if (role === "organizer") { host.appendChild(orgTools(m, d, h, divs)); host.appendChild(pastPanel()); if (window.TBC_ADMIN) host.appendChild(TBC_ADMIN.node()); }
+      if (role === "organizer") { host.appendChild(orgTools(m, d, h, divs)); host.appendChild(pastPanel()); }
       renderHeat();
     }
 
@@ -481,14 +482,23 @@
       c.appendChild(top);
 
       var best = bestIdx(s.waves), chips = el("div", "jchips");
-      s.waves.forEach(function (w, i) {
-        var editW = editing && editing.kind === "wave" && editing.id === s.id && editing.i === i;
-        var ch = el(ro ? "span" : "button", "jchip" + (best.indexOf(i) >= 0 ? " best" : "") + (editW ? " editing" : "")); ch.type = "button"; ch.disabled = busy;
-        ch.appendChild(el("small", null, "W" + (i + 1))); ch.appendChild(document.createTextNode(score(w)));
-        if (seat) ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? "avg " + score(s.avg[i]) : (s.n && s.n[i] ? s.n[i] + " of " + heat.min + " in" : "")));
-        if (!ro) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; focusId = "je-" + s.id; renderHeat(); });
+      var nShow = Math.max(s.waves.length, seat ? (s.pres || []).length : 0);
+      for (var wi0 = 0; wi0 < nShow; wi0++) (function (i) {
+        var mineHere = i < s.waves.length, w = s.waves[i], seen = seat && s.pres ? s.pres[i] || [] : null;
+        var editW = mineHere && editing && editing.kind === "wave" && editing.id === s.id && editing.i === i;
+        var ch = el(ro || !mineHere ? "span" : "button", "jchip" + (mineHere && best.indexOf(i) >= 0 ? " best" : "") + (editW ? " editing" : "") + (mineHere ? "" : " waiting")); ch.type = "button"; ch.disabled = busy;
+        ch.appendChild(el("small", null, "W" + (i + 1)));
+        ch.appendChild(document.createTextNode(mineHere ? score(w) : "–"));
+        if (seat) {
+          var tip = seen && seen.length ? "Scored by judge" + (seen.length > 1 ? "s " : " ") + seen.join(", ") : "No judge has scored this wave yet";
+          var dots = el("span", "jdots"); dots.title = tip; dots.setAttribute("aria-label", tip);
+          for (var q = 1; q <= 4; q++) dots.appendChild(el("i", seen && seen.indexOf(q) >= 0 ? "on" + (q === seat ? " me" : "") : ""));
+          ch.appendChild(dots);
+          ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? "avg " + score(s.avg[i]) : (mineHere ? ((s.n && s.n[i] ? s.n[i] : 1) + " of " + heat.min + " in") : (seen ? seen.length : 0) + " of " + heat.min + " in. Waiting on you")));
+        }
+        if (!ro && mineHere) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; focusId = "je-" + s.id; renderHeat(); });
         chips.appendChild(ch);
-      });
+      })(wi0);
       c.appendChild(chips);
       if (ro) return c;
 

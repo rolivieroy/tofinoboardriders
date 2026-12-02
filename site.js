@@ -34,19 +34,33 @@
   var meet = Object.assign({}, CONFIG.meet);
   function meetLabel() { return (meet.title || "Club meet") + (meet.date ? " · " + fmtDate(meet.date) : ""); }
 
-  /* ---------- next meet (sign-up page) ---------- */
+  /* ---------- next meet (home and sign-up pages) ---------- */
+  // The built-in details are never shown first: the page waits for the saved ones (kept from the last visit, so it is instant) so nothing flashes.
+  var siteReady = false;
+  function applySite(m) {
+    if (!m) return;
+    ["title", "time", "beach"].forEach(function (k) { if (typeof m[k] === "string" && m[k]) meet[k] = m[k]; });
+    ["date", "note"].forEach(function (k) { if (typeof m[k] === "string") meet[k] = m[k]; });
+    if (typeof m.signupOpen === "boolean") meet.signupOpen = m.signupOpen;
+  }
   function renderMeet() {
     if (!$("evTitle")) return;
+    var done = $("signupDone") && !$("signupDone").hidden;
+    if ($("signupOpen")) { $("signupOpen").hidden = !siteReady || !meet.signupOpen || done; $("signupClosed").hidden = !siteReady || !!meet.signupOpen || done; }
+    if (!siteReady) return;
     $("evTitle").textContent = meet.title || "Club meet";
     $("evDate").textContent = meet.date ? fmtDate(meet.date) : "Date to be announced";
     $("evBeach").textContent = meet.beach || "Beach to be announced";
     $("evTime").textContent = meet.time || "9:00 am";
     $("evNote").textContent = meet.note || "";
     $("evNote").hidden = !meet.note;
-    var done = !$("signupDone").hidden;
-    $("signupOpen").hidden = !meet.signupOpen || done;
-    $("signupClosed").hidden = !!meet.signupOpen || done;
+    if ($("homeSignup")) $("homeSignup").hidden = !meet.signupOpen;
+    ["evTitle", "evFacts", "evNote"].forEach(function (id) { if ($(id)) $(id).classList.remove("pending"); });
   }
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem("tbc:" + k) || "null"); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem("tbc:" + k, JSON.stringify(v)); } catch (e) {} }
+  // Pages without the meet block need none of this.
+  if ($("evTitle")) { var cached = lsGet("site"); if (cached) { applySite(cached); siteReady = true; } }
 
   /* ---------- helpers shared by Live and Results ---------- */
   function getJSON(query) {
@@ -61,9 +75,9 @@
   function memSet(k, v) { try { sessionStorage.setItem("tbc:" + k, JSON.stringify(v)); } catch (e) {} }
   // The Live tab in the menu only shows while a heat is live (the Live page itself still opens if someone goes straight to it).
   (function liveTab() {
-    var links = [].slice.call(document.querySelectorAll('a[href="live.html"]')).filter(function (a) { return !a.getAttribute("aria-current"); });
+    var links = [].slice.call(document.querySelectorAll('nav a[href="live.html"]')).filter(function (a) { return !a.getAttribute("aria-current"); });
     if (!links.length) return;
-    function show(on) { links.forEach(function (a) { a.hidden = !on; }); }
+    function show(on) { links.forEach(function (a) { a.hidden = !on; }); if ($("homeLive")) $("homeLive").hidden = !on; }
     show(!!memGet("islive"));
     function check() {
       if (document.hidden || !window.TBC || !TBC.configured) return;
@@ -107,8 +121,9 @@
       if (live && s.needed != null) who.appendChild(el("small", "note-need", "Needs " + score(s.needed)));
       btn.appendChild(who);
       if (placings) btn.classList.add("no-expand"); else btn.appendChild(el("strong", "tot", s.waves.length || s.total ? score(s.total) : "—"));
-      var panel = el("div", "waves"); panel.hidden = !open;
-      if (!s.waves.length) panel.appendChild(el("span", "wave-empty", "No wave scores yet."));
+      var panel = el("div", "waves"); panel.hidden = !open || placings;
+      if (placings) { /* finishing order only: nothing to expand */ }
+      else if (!s.waves.length) panel.appendChild(el("span", "wave-empty", "No wave scores yet."));
       else s.waves.forEach(function (w, i) {
         var chip = el("span", "wave" + (s.best.indexOf(i) >= 0 ? " best" : ""));
         chip.appendChild(el("small", null, "W" + (i + 1))); chip.appendChild(document.createTextNode(score(w)));
@@ -136,20 +151,18 @@
   function fbReady() { return !!(window.TBC && TBC.configured); }
 
   function afterLoad(fn) { if (document.readyState === "complete") fn(); else window.addEventListener("load", fn); }
+  function showMeet() { siteReady = true; renderMeet(); }
   afterLoad(function loadMeet() { // after fb.js has loaded
-    if (!$("evTitle") || !fbReady()) return;
-    TBC.fb.getSite().then(function (m) {
-      if (!m) return;
-      ["title", "time", "beach"].forEach(function (k) { if (typeof m[k] === "string" && m[k]) meet[k] = m[k]; });
-      ["date", "note"].forEach(function (k) { if (typeof m[k] === "string") meet[k] = m[k]; });
-      if (typeof m.signupOpen === "boolean") meet.signupOpen = m.signupOpen;
-    }).catch(function () { /* keep the built-in details */ }).then(renderMeet);
+    if (!$("evTitle")) return;
+    if (!fbReady()) return showMeet();
+    var timer = setTimeout(showMeet, 4000); // never leave the page blank if the connection is slow
+    TBC.fb.getSite().then(function (m) { clearTimeout(timer); if (m) { applySite(m); lsSet("site", m); } }).catch(function () {}).then(showMeet);
   });
-
   if ($("f-division")) {
     var sel = $("f-division");
     CONFIG.divisions.forEach(function (d) { var o = el("option", null, d); o.value = d; sel.appendChild(o); });
   }
+  if ($("divChips")) CONFIG.divisions.forEach(function (d) { $("divChips").appendChild(el("li", null, d)); });
   renderMeet();
 
   /* ---------- sign-up page ---------- */

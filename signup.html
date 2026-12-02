@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meet sign up | Tofino Boardriders Club</title>
+<meta name="description" content="Sign up for the next Tofino Boardriders Club meet.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="in">
+    <div class="top">
+      <p class="eyebrow"><a class="homelink" href="index.html">Tofino Boardriders Club</a></p>
+      <div class="vests" aria-hidden="true"><i style="background:#D4402B"></i><i style="background:#2A6FDB"></i><i style="background:#F5F5F5"></i><i style="background:#F2B134"></i></div>
+    </div>
+    <p class="eyebrow" style="margin-bottom:6px;color:var(--vest)">Next meet</p>
+    <h1 id="evTitle">Club meet</h1>
+    <dl class="facts">
+      <div><dt>Date</dt><dd id="evDate">Date to be announced</dd></div>
+      <div><dt>Beach</dt><dd id="evBeach">Beach to be announced</dd></div>
+      <div><dt>Sign-up and first heat</dt><dd id="evTime">9:00 am</dd></div>
+    </dl>
+    <ul class="rules">
+      <li>Friendly heats, no prizes</li>
+      <li>Shortboards</li>
+      <li>Catch green waves, compete safely</li>
+      <li>Ukee residents welcome</li>
+    </ul>
+    <p class="note" id="evNote"></p>
+  </div>
+</header>
+
+<nav class="in tabs" aria-label="Pages">
+  <a href="index.html">Home</a>
+  <a href="signup.html" aria-current="page">Meet sign up</a>
+  <a href="results.html">Past results</a>
+  <a href="live.html" hidden>Live</a>
+  <a href="newsletter.html">Newsletter</a>
+  <a href="judge.html">Judges</a>
+  <a href="https://www.instagram.com/tofinoboardridersclub" rel="noopener">Instagram</a>
+</nav>
+
+<main class="in">
+  <section class="panel" id="sign-up">
+    <div id="signupClosed" hidden>
+      <h2>Online sign-up is closed</h2>
+      <p class="sub" style="margin:0">Sign-up is on the beach at the start time above. Check Instagram for updates.</p>
+    </div>
+
+    <div id="signupOpen">
+      <h2>Sign up for the meet</h2>
+      <p class="sub">Sign up ahead of time so the heats are ready when you get to the beach. Signing up on the beach on the day is still fine.</p>
+      <div class="banner">Everyone signs the club waiver in person at the beach before their first heat. Under 19s need a parent or guardian to sign.</div>
+
+      <form id="signupForm" novalidate>
+        <fieldset>
+          <legend>Rider</legend>
+          <div class="grid">
+            <div class="field full"><label for="f-name">Full name</label><input type="text" id="f-name" autocomplete="name"></div>
+            <div class="field"><label for="f-division">Division</label><select id="f-division"><option value="">Choose a division</option></select></div>
+            <div class="field"><label for="f-email">Email</label><input type="email" id="f-email" autocomplete="email" inputmode="email"></div>
+            <div class="field"><label for="f-phone">Phone <span class="hint">(optional)</span></label><input type="tel" id="f-phone" autocomplete="tel" inputmode="tel"></div>
+            <div class="field full"><label for="f-notes">Notes <span class="hint">(optional: allergies, injuries, anything the beach crew should know)</span></label><textarea id="f-notes"></textarea></div>
+            <div class="field full"><label class="check"><input type="checkbox" id="f-board"><span>I ride a shortboard, can catch green waves and can compete safely in heats.</span></label></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Emergency contact</legend>
+          <div class="grid">
+            <div class="field"><label for="f-ecname">Contact name</label><input type="text" id="f-ecname" autocomplete="off"></div>
+            <div class="field"><label for="f-ecphone">Contact phone</label><input type="tel" id="f-ecphone" autocomplete="off" inputmode="tel"></div>
+          </div>
+        </fieldset>
+        <div class="hp" aria-hidden="true"><label>Website <input type="text" id="f-website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="err" id="signupError" role="alert"></p>
+        <button type="submit" id="signupBtn">Sign up</button>
+      </form>
+    </div>
+
+    <div id="signupDone" class="stack" hidden tabindex="-1">
+      <h2>You're signed up</h2>
+      <p class="sub" style="margin:0">The club has your sign-up. Check in at the beach at the start time and sign the waiver there.</p>
+      <ul class="sum" id="doneList"></ul>
+      <div class="row"><button type="button" class="ghost" id="againBtn">Sign up another rider</button></div>
+    </div>
+
+    <details class="cancel-box" id="cancelBox">
+      <summary>Need to cancel your sign-up?</summary>
+      <form id="cancelForm" class="stack" novalidate style="margin-top:10px">
+        <p class="hint" style="margin:0">Enter the rider's name and email exactly as you signed up. This cancels the sign-up for the meet shown above.</p>
+        <div class="grid">
+          <div class="field"><label for="c-name">Rider's full name</label><input type="text" id="c-name" autocomplete="off"></div>
+          <div class="field"><label for="c-email">Email</label><input type="email" id="c-email" autocomplete="email" inputmode="email"></div>
+        </div>
+        <p class="err" id="cancelError" role="alert"></p>
+        <p id="cancelDone" hidden style="margin:0"></p>
+        <div class="row"><button type="submit" class="ghost" id="cancelBtn">Cancel sign-up</button></div>
+      </form>
+    </details>
+  </section>
+
+  <footer>Tofino Boardriders Club. Your details go only to the club organizers for running meets.</footer>
+</main>
+
+<script src="site.js"></script>
+<script src="fb.js"></script>
+<script src="scores.js"></script>
+</body>
+</html>
