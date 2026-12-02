@@ -90,17 +90,42 @@
       var m = {}; (signups || []).forEach(function (s) { var x = m[s.meet] || (m[s.meet] = { n: 0, last: 0 }); x.n++; x.last = Math.max(x.last, s.created || 0); });
       return Object.keys(m).sort(function (a, b) { return m[b].last - m[a].last; }).map(function (k) { return { name: k, n: m[k].n }; });
     }
+    /* drag and drop helpers (phones use the Move menu instead) */
+    function dragSource(node, payload) {
+      node.draggable = true;
+      node.addEventListener("dragstart", function (e) { e.dataTransfer.setData("text/plain", payload); e.dataTransfer.effectAllowed = "move"; node.classList.add("dragging"); });
+      node.addEventListener("dragend", function () { node.classList.remove("dragging"); });
+    }
+    function dropTarget(node, onDrop) {
+      node.addEventListener("dragover", function (e) { e.preventDefault(); node.classList.add("dropping"); });
+      node.addEventListener("dragleave", function (e) { if (!node.contains(e.relatedTarget)) node.classList.remove("dropping"); });
+      node.addEventListener("drop", function (e) { e.preventDefault(); node.classList.remove("dropping"); onDrop(e.dataTransfer.getData("text/plain")); });
+    }
+    var heatSize = 6; try { heatSize = Math.min(8, Math.max(3, parseInt(localStorage.getItem("tbc:heatsize"), 10) || 6)); } catch (e) {}
+    function setHeatSize(n) { heatSize = n; try { localStorage.setItem("tbc:heatsize", String(n)); } catch (e) {} }
+    var planOpen = false, planTarget = "",  planSeed = 0, planHeats = null, walkinOpen = false, snote = "", sbad = false;
+    function allDivisions(list) {
+      var names = T.DIVISIONS.slice(); (list || []).forEach(function (s) { if (s.division && names.indexOf(s.division) < 0) names.push(s.division); }); return names;
+    }
+    function nname(x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+    function meetLabelNow() {
+      if (pickMeet) return Promise.resolve(pickMeet);
+      return F.getSite().then(function (m) { m = m || {}; return (m.title || "Club meet") + (m.date ? " · " + U.fmtDate(m.date) : ""); });
+    }
+    function snoteSet(text, badFlag) { snote = text; sbad = !!badFlag; draw(); }
+
     function drawSignups() {
       var ms = meets();
       if (!signups) return view.appendChild(U.loadingBox("Loading sign-ups…"));
-      if (!ms.length) { var e0 = el("section", "panel"); e0.appendChild(el("p", "hint", "No sign-ups yet. They show here as soon as someone signs up on the Meet sign up page.")); return view.appendChild(e0); }
-      if (!ms.some(function (m) { return m.name === pickMeet; })) pickMeet = ms[0].name;
+      if (ms.length && !ms.some(function (m) { return m.name === pickMeet; })) pickMeet = ms[0].name;
       var list = signups.filter(function (s) { return s.meet === pickMeet; });
       var head = el("section", "panel");
-      if (ms.length > 1) { head.appendChild(el("p", "level", "Meet")); head.appendChild(tabRow(ms.map(function (m) { return { id: m.name, label: m.name, sub: m.n + " signed up" }; }), pickMeet, "Meets", function (id) { pickMeet = id; confirm = ""; draw(); })); }
+      if (ms.length > 1) { head.appendChild(el("p", "level", "Meet")); head.appendChild(tabRow(ms.map(function (m) { return { id: m.name, label: m.name, sub: m.n + " signed up" }; }), pickMeet, "Meets", function (id) { pickMeet = id; confirm = ""; planHeats = null; draw(); })); }
       var top = el("div", "adm-head");
-      top.appendChild(el("div", "adm-total", String(list.length))); var tl = el("div"); tl.appendChild(el("strong", null, list.length === 1 ? "rider signed up" : "riders signed up")); tl.appendChild(el("small", null, pickMeet)); top.appendChild(tl);
+      top.appendChild(el("div", "adm-total", String(list.length))); var tl = el("div"); tl.appendChild(el("strong", null, list.length === 1 ? "rider signed up" : "riders signed up")); tl.appendChild(el("small", null, pickMeet || "No sign-ups yet")); top.appendChild(tl);
       var tools = el("div", "jrow");
+      tools.appendChild(small("Add rider", "ghost small", function () { walkinOpen = !walkinOpen; planOpen = false; draw(); }));
+      tools.appendChild(small("Create heats", "", function () { planOpen = !planOpen; walkinOpen = false; planHeats = null; draw(); }));
       tools.appendChild(btn("Download CSV", "ghost small", function () {
         var rows = [["Received", "Meet", "Division", "Name", "Email", "Phone", "Notes"]];
         sorted(list).forEach(function (s) { rows.push([stamp(s.created), s.meet, s.division, s.name, s.email, s.phone, s.notes]); });
@@ -108,30 +133,171 @@
       }));
       var all = btn("Copy all names", "ghost small", function () { copy(groups(list).map(function (g) { return g.name + "\n" + g.riders.map(function (r) { return r.name; }).join("\n"); }).join("\n\n"), all); });
       tools.appendChild(all); top.appendChild(tools); head.appendChild(top);
-      // at a glance: how many in each division
-      var chips = el("ul", "chips adm-chips"); groups(list).forEach(function (g) { var li = el("li", null, g.name + " · " + g.riders.length); chips.appendChild(li); });
-      head.appendChild(chips); view.appendChild(head);
-      groups(list).forEach(function (g) {
+      if (snote) { var sn = el("p", "jnote" + (sbad ? " bad" : ""), snote); sn.setAttribute("role", "status"); head.appendChild(sn); }
+      if (list.length) { var chips = el("ul", "chips adm-chips"); groups(list).forEach(function (g) { chips.appendChild(el("li", null, g.name + " · " + g.riders.length)); }); head.appendChild(chips); }
+      else head.appendChild(el("p", "hint", "No sign-ups yet. They show here as soon as someone signs up on the Home page. You can also add riders yourself with Add rider (for example, people who sign up at the beach)."));
+      view.appendChild(head);
+      if (walkinOpen) view.appendChild(walkinForm());
+      if (planOpen) view.appendChild(planPanel(list));
+      if (list.length) view.appendChild(el("p", "hint adm-tip", "Drag a name to another division to move them, or open Details and use Move to. The heats are built from these lists."));
+      var by = {}; list.forEach(function (s) { var k = s.division || "No division"; (by[k] = by[k] || []).push(s); });
+      var twice = {}; list.forEach(function (s) { var k = nname(s.name); (twice[k] = twice[k] || []).push(s.division); });
+      var order = allDivisions(list); if (by["No division"]) order.push("No division");
+      order.forEach(function (dn) {
+        var riders = (by[dn] || []).slice().sort(function (x, y) { return (x.name || "").localeCompare(y.name || ""); });
+        if (!list.length) return;
         var c = el("section", "panel adm-div"), t = el("div", "adm-divhead");
-        t.appendChild(el("h3", "heat-title", g.name)); t.appendChild(el("span", "adm-n", g.riders.length + (g.riders.length === 1 ? " rider" : " riders")));
-        var cp = btn("Copy names", "ghost small", function () { copy(g.riders.map(function (r) { return r.name; }).join("\n"), cp); }); t.appendChild(cp);
+        t.appendChild(el("h3", "heat-title", dn)); t.appendChild(el("span", "adm-n", riders.length + (riders.length === 1 ? " rider" : " riders")));
+        if (riders.length) { var cp = btn("Copy names", "ghost small", function () { copy(riders.map(function (r) { return r.name; }).join("\n"), cp); }); t.appendChild(cp); }
         c.appendChild(t);
-        var ol = el("ol", "adm-riders");
-        g.riders.forEach(function (s) {
-          var li = el("li"), line = el("div", "adm-rider"), n = el("span", "adm-name", s.name);
+        var ol = el("ol", "adm-riders"); if (!riders.length) ol.appendChild(el("li", "adm-empty", "Nobody yet. Drag a rider here."));
+        riders.forEach(function (s) {
+          var li = el("li", "adm-rli"), line = el("div", "adm-rider"), n = el("span", "adm-name", s.name);
+          var others = (twice[nname(s.name)] || []).filter(function (d, i, a) { return a.length > 1; });
+          line.appendChild(n);
+          if (others.length > 1) line.appendChild(el("span", "adm-flag", "Signed up " + others.length + " times: " + others.join(", ")));
+          if (s.walkin) line.appendChild(el("span", "adm-tag", "added by you"));
           var more = el("details", "adm-more"); more.appendChild(el("summary", null, "Details"));
           var dl = el("dl", "adm-dl");
-          [["Email", s.email], ["Phone", s.phone || "none"], ["Notes", s.notes || "none"], ["Signed up", stamp(s.created)]].forEach(function (r) { dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
+          [["Email", s.email || "none"], ["Phone", s.phone || "none"], ["Notes", s.notes || "none"], ["Signed up", stamp(s.created)]].forEach(function (r) { dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
           more.appendChild(dl);
+          var mv = el("select", "adm-move"); mv.setAttribute("aria-label", "Move " + s.name + " to another division");
+          var o0 = el("option", null, "Move to…"); o0.value = ""; mv.appendChild(o0);
+          allDivisions(list).forEach(function (d) { if (d !== s.division) { var o = el("option", null, d); o.value = d; mv.appendChild(o); } });
+          mv.addEventListener("change", function () { if (mv.value) moveSignup(s.id, mv.value); });
+          more.appendChild(mv);
           var id = s.id, del = btn(confirm === id ? "Tap again to remove" : "Remove", "ghost small danger", function () {
             if (confirm !== id) { confirm = id; return draw(); }
             confirm = ""; F.deleteListItem("signups", id).catch(function () {});
           });
-          line.appendChild(n); line.appendChild(more); line.appendChild(del); li.appendChild(line); ol.appendChild(li);
+          line.appendChild(more); line.appendChild(del); li.appendChild(line); ol.appendChild(li);
+          dragSource(li, "signup:" + s.id);
         });
         c.appendChild(ol); view.appendChild(c);
+        dropTarget(c, function (payload) { if (payload.indexOf("signup:") === 0) moveSignup(payload.slice(7), dn === "No division" ? "" : dn); });
       });
     }
+    function moveSignup(id, division) {
+      var s = (signups || []).filter(function (x) { return x.id === id; })[0]; if (!s || s.division === division) return;
+      F.updateSignup(id, { division: division }).then(function () { snoteSet("Moved " + s.name + " to " + division + ".", false); }).catch(function (e) { snoteSet(msg(e), true); });
+    }
+    function walkinForm() {
+      var c = el("section", "panel"), f = el("form", "stack"); f.noValidate = true;
+      c.appendChild(el("h3", "heat-title", "Add a rider")); c.appendChild(el("p", "sub", "For people who sign up at the beach. They are added to the sign-up list for this meet."));
+      var w1 = el("div", "field"), l1 = el("label", null, "Rider name"), i1 = el("input"); i1.type = "text"; i1.autocomplete = "off"; w1.appendChild(l1); w1.appendChild(i1);
+      var w2 = el("div", "field"), l2 = el("label", null, "Division"), sel = el("select"); allDivisions(signups).forEach(function (d) { var o = el("option", null, d); o.value = d; sel.appendChild(o); }); w2.appendChild(l2); w2.appendChild(sel);
+      var row = el("div", "row"), ok = el("button", null, "Add rider"); ok.type = "submit"; row.appendChild(ok); row.appendChild(btn("Close", "ghost", function () { walkinOpen = false; draw(); }));
+      f.appendChild(w1); f.appendChild(w2); f.appendChild(row); c.appendChild(f);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var nm = i1.value.replace(/\s+/g, " ").trim().slice(0, 60);
+        if (nm.length < 2) return snoteSet("Enter the rider's name.", true);
+        var dup = (signups || []).some(function (s) { return s.meet === pickMeet && s.division === sel.value && nname(s.name) === nname(nm); });
+        if (dup) return snoteSet(nm + " is already in " + sel.value + ".", true);
+        meetLabelNow().then(function (label) { return F.addWalkin({ meet: label, name: nm, division: sel.value, email: "", phone: "", notes: "Added by organizer", created: Date.now(), walkin: true }).then(function () { pickMeet = label; snoteSet("Added " + nm + " to " + sel.value + ".", false); }); })
+          .catch(function (x) { snoteSet(msg(x), true); });
+      });
+      setTimeout(function () { i1.focus(); }, 0); return c;
+    }
+
+    /* creating heats from the sign-up list */
+    function shuffled(arr, seed) {
+      if (!seed) return arr.slice(); var a = arr.slice(), x = seed;
+      function rnd() { x |= 0; x = x + 0x6D2B79F5 | 0; var t = Math.imul(x ^ x >>> 15, 1 | x); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t2 = a[i]; a[i] = a[j]; a[j] = t2; }
+      return a;
+    }
+    function roundNames(n, size) {
+      var k = Math.max(1, Math.ceil(n / size)), names = [], i;
+      if (k === 1) return { first: 1, names: ["Finals"] };
+      if (k > 4) for (i = 1; i <= k; i++) names.push("Round 1 Heat " + i);
+      if (k > 2) { var q = k > 4 ? 4 : k; for (i = 1; i <= q; i++) names.push("Quarter-Final Heat " + i); }
+      names.push("Semi-Final Heat 1", "Semi-Final Heat 2", "Finals");
+      return { first: k, names: names };
+    }
+    // Only the rounds the numbers need: up to one heat's worth of riders goes straight to the Finals; then semi-finals; then quarter-finals.
+    // `existing` (the target meet's heats) lets a re-run keep riders who were added straight into heats and are not on the sign-up list.
+    function buildPlan(list, size, seed, existing) {
+      return allDivisions(list).filter(function (d) { return d !== "No division"; }).map(function (dn, idx) {
+        var riders = list.filter(function (s) { return s.division === dn; }).sort(function (x, y) { return (x.created || 0) - (y.created || 0); }).map(function (s) { return s.name; });
+        var extra = [], sk = skipInfo(existing, dn);
+        if (!sk.busy) sk.riders.forEach(function (nm) { if (!riders.some(function (r) { return nname(r) === nname(nm); }) && !extra.some(function (r) { return nname(r) === nname(nm); })) extra.push(nm); });
+        riders = shuffled(riders.concat(extra), seed);
+        var rn = roundNames(riders.length, size), heats = rn.names.map(function (nm, hi) { return { name: nm, hi: hi, riders: [] }; });
+        riders.forEach(function (r, i) { heats[i % rn.first].riders.push(r); });
+        var di = T.DIVISIONS.indexOf(dn); return { division: dn, di: di < 0 ? 100 + idx : di, heats: heats, n: riders.length, extra: extra };
+      });
+    }
+    function skipInfo(map, dn) { // a division that has started (a heat is live/finished or has scores) is left alone; otherwise it can be rebuilt
+      var ids = [], busyDiv = false, riders = [];
+      Object.keys(map || {}).forEach(function (id) {
+        var h = map[id]; if ((h.division || "") !== dn) return; ids.push(id);
+        var scored = ["j1", "j2", "j3", "j4", "ov"].some(function (k) { return h[k] && Object.keys(h[k]).length; });
+        if (h.status || scored) busyDiv = true;
+        Object.keys(h.s || {}).forEach(function (sid) { riders.push(h.s[sid].n || ""); });
+      });
+      return { ids: ids, busy: busyDiv, riders: riders };
+    }
+    function planPanel(list) {
+      var c = el("section", "panel adm-plan"); c.appendChild(el("h3", "heat-title", "Create heats"));
+      c.appendChild(el("p", "sub", "Builds the heats from this sign-up list, using only the rounds the numbers need: a division with up to the heat size goes straight to the Finals, a few more adds semi-finals, then quarter-finals. Later rounds start empty and are filled in as the day goes on. Run it again any time, for example after adding late riders: divisions that have not started are rebuilt, and started ones are left alone."));
+      var ctl = el("div", "jrow adm-ctl");
+      var ts = el("select"); ts.setAttribute("aria-label", "Meet to put the heats in");
+      var o1 = el("option", null, "A new meet (from the Sign-up page details)"); o1.value = "new"; ts.appendChild(o1);
+      (meetsList || []).filter(function (m) { return m.status !== "closed"; }).forEach(function (m) { var o = el("option", null, "Add to: " + m.title + " · " + U.fmtDate(m.date)); o.value = m.id; ts.appendChild(o); });
+      if (!planTarget || !Array.prototype.some.call(ts.options, function (o) { return o.value === planTarget; })) planTarget = ts.options.length > 1 ? ts.options[1].value : "new";
+      ts.value = planTarget; ts.addEventListener("change", function () { planTarget = ts.value; planHeats = null; draw(); });
+      var ss = el("select"); ss.setAttribute("aria-label", "Riders per heat");
+      [3, 4, 5, 6, 7, 8].forEach(function (n) { var o = el("option", null, n + " riders per heat"); o.value = String(n); ss.appendChild(o); }); ss.value = String(heatSize);
+      ss.addEventListener("change", function () { setHeatSize(parseInt(ss.value, 10)); draw(); });
+      ctl.appendChild(ts); ctl.appendChild(ss); ctl.appendChild(btn("Shuffle riders", "ghost small", function () { planSeed = Math.floor(Math.random() * 1e9) + 1; draw(); }));
+      if (planSeed) ctl.appendChild(btn("Sign-up order", "ghost small", function () { planSeed = 0; draw(); }));
+      c.appendChild(ctl);
+      if (planTarget !== "new" && planHeats === null) { var t0 = planTarget; planHeats = {}; once(t0).then(function (m) { if (planTarget === t0) { planHeats = m; draw(); } }).catch(function () {}); }
+      var plan = buildPlan(list, heatSize, planSeed, planTarget !== "new" ? planHeats : null), warn = [], total = 0, rebuild = 0;
+      plan.forEach(function (d) {
+        var sk = planTarget !== "new" ? skipInfo(planHeats, d.division) : { busy: false, ids: [], riders: [] };
+        if (sk.busy) warn.push(d.division + " has already started (a heat is live or finished, or has scores), so it is left as it is. Add late riders to its heats on the Meets tab.");
+        else if (sk.ids.length && (sk.riders.length || d.n)) rebuild++;
+        if (sk.busy) { /* nothing else to say */ }
+        else if (d.extra && d.extra.length) warn.push(d.division + ": keeps " + d.extra.join(", ") + " (added straight into a heat, not on the sign-up list).");
+        if (sk.busy) { /* skipped */ }
+        else if (d.n === 0) warn.push(d.division + ": nobody signed up yet. One empty Finals heat is made so walk-ups can be added on the day.");
+        else if (d.n === 1) warn.push(d.division + ": only 1 rider so far. Consider waiting for walk-ups or moving them to another division.");
+        if (!sk.busy) total += d.n;
+      });
+      var seen = {}, dups = []; list.forEach(function (s) { var k = nname(s.name); if (seen[k] && dups.indexOf(s.name) < 0) dups.push(s.name); seen[k] = 1; });
+      if (dups.length) warn.push("Signed up in more than one division: " + dups.join(", ") + ". Remove the extra sign-up before creating heats.");
+      if (rebuild) warn.unshift("Divisions that have not started are rebuilt from the latest list, replacing their current heats. Any moves you made by hand in those divisions are redone.");
+      if (planTarget === "new") warn.push("A new meet is created with the name, date and beach from the Sign-up page tab. Check those first.");
+      if (warn.length) { var ul = el("ul", "adm-warn"); warn.forEach(function (w) { ul.appendChild(el("li", null, w)); }); c.appendChild(ul); }
+      plan.forEach(function (d) {
+        if (!d.n && planTarget === "new" && d.heats.length === 1) return;
+        var row = el("div", "adm-prev"); row.appendChild(el("strong", null, d.division + " · " + d.n + (d.n === 1 ? " rider" : " riders")));
+        row.appendChild(el("span", "adm-n", d.heats.map(function (h) { return h.name + (h.riders.length ? " (" + h.riders.length + ")" : ""); }).join(" · "))); c.appendChild(row);
+      });
+      var go = el("button", null, planTarget !== "new" && Object.keys(planHeats || {}).length ? "Recreate heats" : "Create heats"); go.type = "button"; go.disabled = busy;
+      go.addEventListener("click", function () { createHeats(list); }); c.appendChild(go);
+      c.appendChild(btn("Close", "ghost", function () { planOpen = false; draw(); }));
+      return c;
+    }
+    function createHeats(list) {
+      var target = planTarget; busy = true; snoteSet("Creating heats…", false);
+      var meetP = target === "new" ? F.getSite().then(function (m) {
+        m = m || {}; if (!T.dateOk(m.date || "")) throw bad("Set the meet date in the Sign-up page tab first, then try again.");
+        return F.createEmptyMeet({ title: m.title || "Club meet", date: m.date, beach: m.beach || "" });
+      }) : Promise.resolve(target);
+      var mid = "", skipped = [], made = 0, riders = 0;
+      meetP.then(function (id) { mid = id; return target === "new" ? {} : once(id); }).then(function (map) {
+        var plan = buildPlan(list, heatSize, planSeed, target === "new" ? null : map), remove = [], use = [];
+        plan.forEach(function (d) { var sk = skipInfo(map, d.division); if (sk.busy) { skipped.push(d.division); return; } remove = remove.concat(sk.ids); use.push(d); made += d.heats.length; riders += d.n; });
+        if (!use.length) throw bad("Every division in that meet has already started, so nothing was changed.");
+        return F.createHeats(mid, use, remove);
+      }).then(function () {
+        busy = false; planOpen = false; planHeats = null; planTarget = mid; tab = "meets"; manage = ""; mnote = "Built " + made + " heats for " + riders + " riders." + (skipped.length ? " Left alone because they have started: " + skipped.join(", ") + "." : "") + " Adjust them below, then Judge 1 can start scoring."; mbad = false;
+        setManage(mid);
+      }).catch(function (e) { busy = false; snoteSet((e && e.text) || msg(e), true); });
+    }
+
     function sorted(list) { return list.slice().sort(function (a, b) { return div_(a.division) - div_(b.division) || (a.name || "").localeCompare(b.name || ""); }); }
     function div_(name) { var i = T.DIVISIONS.indexOf(name); return i < 0 ? 99 : i; }
     function groups(list) {
@@ -139,7 +305,6 @@
       sorted(list).forEach(function (s) { var k = s.division || "No division"; if (!g[k]) { g[k] = { name: k, riders: [] }; out.push(g[k]); } g[k].riders.push(s); });
       return out;
     }
-
 
     /* meets: create, edit, heats and divisions, close, reopen, delete */
     function setManage(id) {
@@ -238,17 +403,38 @@
         view.appendChild(c);
       });
     }
+    function hasScores(h, sid) {
+      return ["j1", "j2", "j3", "j4"].some(function (k) { return h[k] && h[k][sid] && h[k][sid].length; }) || ((h.ov || {})[sid] || []).some(function (x) { return typeof x === "number" && x >= 0; });
+    }
+    function roundOf(name) { var t = String(name || "").toLowerCase(); return /quarter/.test(t) ? 1 : /semi/.test(t) ? 2 : /final/.test(t) ? 3 : 0; }
+    function moveRider(m, fromId, sid, toId) {
+      var from = heatsMap && heatsMap[fromId], to = heatsMap && heatsMap[toId]; if (!from || !to || fromId === toId) return;
+      var name = ((from.s || {})[sid] || {}).n || "This rider";
+      if (hasScores(from, sid)) return fail(name + " already has scores in this heat, so they cannot be moved.");
+      if (to.status === "closed" || from.status === "closed") return fail("A closed heat cannot be changed.");
+      if (Object.keys(to.s || {}).some(function (k) { return nname(to.s[k].n) === nname(name); })) return fail(name + " is already in that heat.");
+      run("Moving…", F.moveSurfer(m.id, fromId, toId, sid, name));
+    }
     function heatsPanel(m) {
       var box = el("div", "adm-heats");
       if (!heatsMap) { box.appendChild(U.loadingBox("Loading heats…")); return box; }
-      var list = Object.keys(heatsMap).map(function (id) { var h = heatsMap[id]; return { id: id, division: h.division || "", di: h.di || 0, name: h.name || "", hi: h.hi || 0, status: h.status || "", n: Object.keys(h.s || {}).length }; })
-        .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); });
+      var list = Object.keys(heatsMap).map(function (id) {
+        var h = heatsMap[id], riders = Object.keys(h.s || {}).map(function (sid) { return { sid: sid, name: h.s[sid].n || "", o: h.s[sid].o || 0, scored: hasScores(h, sid) }; }).sort(function (a, b2) { return a.o - b2.o; });
+        return { id: id, division: h.division || "", di: h.di || 0, name: h.name || "", hi: h.hi || 0, status: h.status || "", n: riders.length, riders: riders };
+      }).sort(function (a, b2) { return (a.di - b2.di) || (a.hi - b2.hi); });
       var divs = [], idx = {};
       list.forEach(function (h) { var d = idx[h.division]; if (!d) { d = idx[h.division] = { name: h.division, di: h.di, heats: [] }; divs.push(d); } d.heats.push(h); });
+      var sizeRow = el("div", "jrow adm-sizerow"); sizeRow.appendChild(el("span", "jlabel", "Riders per heat:"));
+      var ss = el("select"); ss.setAttribute("aria-label", "Riders per heat");
+      [3, 4, 5, 6, 7, 8].forEach(function (n) { var o = el("option", null, String(n)); o.value = String(n); ss.appendChild(o); }); ss.value = String(heatSize);
+      ss.addEventListener("change", function () { setHeatSize(parseInt(ss.value, 10)); draw(); }); sizeRow.appendChild(ss);
+      sizeRow.appendChild(el("small", "adm-n", "Used to show open spots. Drag a name onto another heat to move them, or use Move to."));
+      box.appendChild(sizeRow);
       divs.forEach(function (d) {
-        var dv = el("div", "adm-div2"), t = el("div", "adm-divhead");
-        t.appendChild(el("strong", "adm-dname", d.name)); t.lastChild.style.flex = "1";
+        var dv = el("div", "adm-div2"), t = el("div", "adm-divhead"), total = d.heats.reduce(function (a, h) { return a + h.n; }, 0);
+        t.appendChild(el("strong", "adm-dname", d.name + (total ? " · " + total + (total === 1 ? " rider" : " riders") : ""))); t.lastChild.style.flex = "1";
         var key = "div:" + d.name;
+        t.appendChild(small("Add walk-in", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
         t.appendChild(small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }));
         t.appendChild(small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }));
         t.appendChild(tap("Delete division", "deldiv:" + d.name, function () {
@@ -265,21 +451,63 @@
             if (d.heats.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
             run("Adding…", F.addHeat(m.id, d.name, d.di, v, d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1));
           }));
+          if (act.k === "walkin") dv.appendChild(nameForm("Rider name", "", "Rider name (walk-in)", function (v) {
+            // goes to the first-round heat with the most room
+            var low = Math.min.apply(null, d.heats.map(function (h) { return roundOf(h.name); }));
+            var cands = d.heats.filter(function (h) { return roundOf(h.name) === low && h.status !== "closed"; });
+            if (!cands.length) return fail("There is no open heat in " + d.name + " to add to.");
+            if (d.heats.some(function (h) { return h.riders.some(function (r) { return nname(r.name) === nname(v); }); })) return fail(v + " is already in " + d.name + ".");
+            cands.sort(function (x, y) { return (x.n - y.n) || (x.hi - y.hi); });
+            run("Adding…", F.addSurfer(m.id, cands[0].id, T.newId(), v, Date.now()), function () { mnote = "Added " + v + " to " + d.name + ", " + cands[0].name + "."; });
+          }));
         }
         var ul = el("ul", "adm-heatlist");
+        var lowRound = Math.min.apply(null, d.heats.map(function (h) { return roundOf(h.name); }));
         d.heats.forEach(function (h) {
-          var li = el("li"), line = el("div", "adm-rider"), hk = "heat:" + h.id;
-          line.appendChild(el("span", "adm-name", h.name)); line.appendChild(el("small", "adm-n", h.n + (h.n === 1 ? " surfer" : " surfers") + (h.status === "live" ? " · live" : h.status === "complete" ? " · finished" : h.status === "closed" ? " · closed" : "")));
+          var li = el("li", "adm-heat"), line = el("div", "adm-rider"), hk = "heat:" + h.id;
+          line.appendChild(el("span", "adm-name", h.name));
+          var info = h.n + (h.n === 1 ? " rider" : " riders") + (h.status === "live" ? " · live" : h.status === "complete" ? " · finished" : h.status === "closed" ? " · closed" : "");
+          line.appendChild(el("small", "adm-n", info));
+          if (roundOf(h.name) === lowRound && h.n > 0 && h.n < heatSize && h.status === "") line.appendChild(el("span", "adm-spots", (heatSize - h.n) + (heatSize - h.n === 1 ? " spot open" : " spots open")));
+          if (h.n > 6) line.appendChild(el("span", "adm-flag", "Crowded"));
+          line.appendChild(small("Add rider", "ghost small", function () { act = { k: "addrider", key: hk }; confirm = ""; draw(); }));
           line.appendChild(small("Rename", "ghost small", function () { act = { k: "renheat", key: hk }; confirm = ""; draw(); }));
-          line.appendChild(tap("Delete", "delheat:" + h.id, function () {
+          line.appendChild(tap(h.n ? "Delete (" + h.n + ")" : "Delete", "delheat:" + h.id, function () {
             if (d.heats.length < 2) return fail("A division needs at least one heat. Delete the division instead.");
             run("Deleting…", F.deleteHeat(m.id, h.id));
           }));
           li.appendChild(line);
-          if (act && act.key === hk) li.appendChild(nameForm("New heat name", h.name, "", function (v) {
-            if (d.heats.some(function (x) { return x !== h && x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
-            run("Saving…", F.renameHeat(m.id, h.id, v));
-          }));
+          if (h.riders.length) {
+            var chips = el("div", "adm-chips2");
+            h.riders.forEach(function (r) {
+              var chip = el("span", "adm-chip" + (r.scored ? " scored" : "")); chip.appendChild(el("span", null, r.name));
+              if (r.scored) chip.title = "Has scores: cannot be moved";
+              else {
+                var mv = el("select", "adm-move"); mv.setAttribute("aria-label", "Move " + r.name + " to another heat");
+                var o0 = el("option", null, "Move…"); o0.value = ""; mv.appendChild(o0);
+                divs.forEach(function (dd) { var og = el("optgroup"); og.label = dd.name; dd.heats.forEach(function (hh) { if (hh.id !== h.id && hh.status !== "closed") { var o = el("option", null, hh.name); o.value = hh.id; og.appendChild(o); } }); if (og.children.length) mv.appendChild(og); });
+                mv.addEventListener("change", function () { if (mv.value) moveRider(m, h.id, r.sid, mv.value); });
+                chip.appendChild(mv);
+                var x = btn(confirm === "rm:" + h.id + r.sid ? "Remove?" : "×", "adm-x", function () { var k = "rm:" + h.id + r.sid; if (confirm !== k) { confirm = k; return draw(); } confirm = ""; run("Removing…", F.removeSurfer(m.id, h.id, r.sid)); });
+                x.setAttribute("aria-label", "Remove " + r.name); chip.appendChild(x);
+                dragSource(chip, "rider:" + h.id + ":" + r.sid);
+              }
+              chips.appendChild(chip);
+            });
+            li.appendChild(chips);
+          }
+          if (act && act.key === hk) {
+            if (act.k === "renheat") li.appendChild(nameForm("New heat name", h.name, "", function (v) {
+              if (d.heats.some(function (x) { return x !== h && x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
+              run("Saving…", F.renameHeat(m.id, h.id, v));
+            }));
+            if (act.k === "addrider") li.appendChild(nameForm("Rider name", "", "Rider name", function (v) {
+              if (h.riders.some(function (r) { return nname(r.name) === nname(v); })) return fail(v + " is already in this heat.");
+              if (h.status === "closed") return fail("A closed heat cannot be changed.");
+              run("Adding…", F.addSurfer(m.id, h.id, T.newId(), v, Date.now()));
+            }));
+          }
+          dropTarget(li, function (payload) { var p = payload.split(":"); if (p[0] === "rider") moveRider(m, p[1], p[2], h.id); });
           ul.appendChild(li);
         });
         dv.appendChild(ul); box.appendChild(dv);

@@ -272,3 +272,26 @@ a[hidden] { display: none !important; }
 .adm-dname { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.1rem; }
 .adm-heatlist { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .adm-form { margin-top: 10px; }
+
+.adm-tip { margin: 0; }
+.adm-rli.dragging, .adm-chip.dragging { opacity: 0.4; }
+.adm-div.dropping, .adm-heat.dropping { outline: 3px dashed var(--accent); outline-offset: 2px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.adm-rli { cursor: grab; }
+.adm-empty { color: var(--muted); list-style: none; margin-left: -1.4rem; font-size: 0.92rem; }
+.adm-flag { background: #FBE3E0; color: #8C1D18; border-radius: 999px; padding: 1px 10px; font-size: 0.78rem; }
+.adm-tag { background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 1px 10px; font-size: 0.78rem; }
+.adm-spots { background: #E3F2E7; color: #1F5B30; border-radius: 999px; padding: 1px 10px; font-size: 0.78rem; font-weight: 600; }
+.adm-move { font-size: 0.85rem; min-height: 34px; padding: 4px 6px; width: auto; max-width: 11rem; }
+.adm-more[open] .adm-move { margin-top: 8px; }
+.adm-heat { padding: 6px 8px; border-radius: 8px; }
+.adm-chips2 { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.adm-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 4px 3px 12px; cursor: grab; font-weight: 500; }
+.adm-chip.scored { cursor: default; background: var(--surface); color: var(--muted); padding-right: 12px; }
+.adm-chip .adm-move { border-radius: 999px; }
+.adm-x { border: 0; background: transparent; color: var(--danger); font-size: 1.1rem; min-height: 30px; min-width: 30px; cursor: pointer; padding: 0 6px; }
+.adm-warn { margin: 0 0 12px; padding-left: 1.2rem; color: var(--ink); display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
+.adm-prev { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); }
+.adm-ctl select { width: auto; max-width: 100%; }
+.adm-sizerow { align-items: center; }
+.adm-sizerow select { width: auto; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .adm-flag { background: #4A2320; color: #F6C7C2; } :root:not([data-theme="light"]) .adm-spots { background: #1D3B27; color: #BDE5C8; } }

@@ -250,6 +250,34 @@
     b.set(ref("meets", id, "snap", "s"), { json: JSON.stringify({ divisions: divisions }) });
     return b.commit().then(function () { return id; });
   });
+
+  /* ---------- organizer: moving riders, walk-ins, creating heats from sign-ups ---------- */
+  F.updateSignup = ready(function (id, fields) { return S.updateDoc(ref("signups", id), fields); });
+  F.addWalkin = ready(function (data) { return S.setDoc(ref("signups", newId()), data); });
+  F.createEmptyMeet = ready(function (info) {
+    var id = newId();
+    return S.setDoc(ref("meets", id), { title: info.title, date: info.date, beach: info.beach || "", status: "open", live: false, created: Date.now() }).then(function () { return id; });
+  });
+  // plan = [{ division, di, heats: [{ name, hi, riders: [name, ...] }] }]; removeIds = empty heats being replaced
+  F.createHeats = ready(function (meetId, plan, removeIds) {
+    var b = S.writeBatch(db), t = Date.now(), n = 0;
+    (removeIds || []).forEach(function (id) { b.delete(ref("meets", meetId, "heats", id)); });
+    plan.forEach(function (d) {
+      d.heats.forEach(function (h) {
+        var doc = heatDoc(d.division, d.di, h.name, h.hi);
+        h.riders.forEach(function (name, i) { doc.s[newId() + i] = { n: name, o: t + i }; });
+        b.set(ref("meets", meetId, "heats", newId() + n++), doc);
+      });
+    });
+    return b.commit();
+  });
+  // Move a rider to another heat (only a rider with no scores yet): one batch, so they are never in both or neither.
+  F.moveSurfer = ready(function (meetId, fromHeat, toHeat, sid, name) {
+    var b = S.writeBatch(db), a = {}, c = {}, nid = newId();
+    a["s." + sid] = S.deleteField(); c["s." + nid] = { n: name, o: Date.now() };
+    b.update(ref("meets", meetId, "heats", fromHeat), a); b.update(ref("meets", meetId, "heats", toHeat), c);
+    return b.commit();
+  });
   T.dateOk = dateOk;
 
   /* ---------- the Live menu tab, for pages that do not load the database library ---------- */

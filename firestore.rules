@@ -54,7 +54,7 @@ service cloud.firestore {
           && d.phone is string && d.phone.size() <= 30
           && d.notes is string && d.notes.size() <= 500;
       }
-      allow create: if okSignup();
+      allow create: if okSignup() || isOrganizer();
       allow read, update: if isOrganizer();
       allow delete: if true;
     }

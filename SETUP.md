@@ -56,3 +56,7 @@ Notes: cancelling asks for name and email and says "if that rider was signed up,
 - `index.html` is now the Home page with the sign-up form on it (there is no separate sign-up page any more). `admin.html` is the organizer Admin page, linked from the site footer and the Judges page.
 - Upload every file in this folder to the repo (new file: `admin.html`; `index.html` is replaced). If an old `signup.html` is in the repo, delete it.
 - Admin > Old results > "Add October and November results" adds those two meets (finishing order only). Run it once.
+
+## Heat building (rules must be republished)
+Paste the new `firestore.rules` again and Publish (one line changed: the organizer can add riders themselves). Then upload all files.
+Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create heats. Admin > Meets > Manage heats: move riders between heats, Add walk-in.
