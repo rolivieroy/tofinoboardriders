@@ -72,17 +72,18 @@
   function app() {
     host.textContent = "";
     var tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "", box = el("div", "stack");
+    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "";
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
-      stops.forEach(function (s) { s(); }); F.logout().then(function () { showLogin(""); });
+      stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
     });
     bar.appendChild(who); bar.appendChild(out); host.appendChild(bar);
     var tabs = el("div"), view = el("div", "stack"); host.appendChild(tabs); host.appendChild(view);
     function drawTabs() {
       tabs.textContent = "";
-      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }, { id: "old", label: "Old results" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
+      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }, { id: "old", label: "Old results" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
     }
     function count() { return (signups || []).filter(function (s) { return s.meet === pickMeet; }).length; }
-    function draw() { drawTabs(); view.textContent = ""; ({ signups: drawSignups, news: drawNews, site: drawSite, old: drawOld })[tab](); }
+    function draw() { drawTabs(); view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite, old: drawOld })[tab](); }
 
     /* sign-ups, grouped by division so the organizer can build the heats */
     function meets() {
@@ -137,6 +138,159 @@
       var g = {}, out = [];
       sorted(list).forEach(function (s) { var k = s.division || "No division"; if (!g[k]) { g[k] = { name: k, riders: [] }; out.push(g[k]); } g[k].riders.push(s); });
       return out;
+    }
+
+
+    /* meets: create, edit, heats and divisions, close, reopen, delete */
+    function setManage(id) {
+      manage = manage === id ? "" : id; heatsMap = null; act = null; confirm = "";
+      if (stopHeats) { stopHeats(); stopHeats = null; }
+      if (manage) { var mine = manage; stopHeats = F.listenHeats(mine, function (map) { if (mine !== manage || !map) return; heatsMap = map; if (tab === "meets" && !isTyping()) draw(); }); }
+      draw();
+    }
+    function run(label, p, after) {
+      busy = true; mnote = label; mbad = false; act = null; confirm = ""; draw();
+      p.then(function (r) { mnote = "Done."; if (after) after(r); })
+        .catch(function (e) { mnote = (e && e.text) || msg(e); mbad = true; })
+        .then(function () { busy = false; draw(); });
+    }
+    function fail(text) { mnote = text; mbad = true; act = null; confirm = ""; draw(); }
+    function once(id) { // the heats of a meet, read once
+      return new Promise(function (res, rej) {
+        var done = false, stop = null;
+        stop = F.listenHeats(id, function (map) { if (done) return; done = true; setTimeout(function () { if (stop) stop(); }, 0); if (map) res(map); else rej(new Error("x")); });
+      });
+    }
+    function bad(text) { var e = new Error(text); e.text = text; return e; }
+    function small(label, cls, fn) { var b = btn(label, cls || "ghost small", fn); b.disabled = busy; return b; }
+    function tap(label, key, fn) { // a button that needs a second tap
+      var on = confirm === key, b = btn(on ? "Tap again to confirm" : label, "ghost small danger", function () { if (!on) { confirm = key; act = null; return draw(); } confirm = ""; fn(); });
+      b.disabled = busy; return b;
+    }
+    function nameForm(label, initial, ph, onSave) {
+      var f = el("form", "jrow"); f.noValidate = true;
+      var i = el("input", "jinput"); i.type = "text"; i.value = initial || ""; i.placeholder = ph || label; i.setAttribute("aria-label", label); i.autocomplete = "off";
+      var go = el("button", null, "Save"); go.type = "submit"; var cn = btn("Cancel", "ghost", function () { act = null; draw(); });
+      f.appendChild(i); f.appendChild(go); f.appendChild(cn);
+      f.addEventListener("submit", function (e) { e.preventDefault(); var v = i.value.replace(/\s+/g, " ").trim().slice(0, 40); if (!v) return fail("Enter a name."); onSave(v); });
+      setTimeout(function () { i.focus(); i.select(); }, 0); return f;
+    }
+    function metaForm(m) { // new meet / edit meet details
+      var f = el("form", "stack adm-form"); f.noValidate = true;
+      function field(label, type, value, ph) { var w = el("div", "field"), l = el("label", null, label), i = el("input"); i.type = type; i.value = value || ""; i.autocomplete = "off"; if (ph) i.placeholder = ph; w.appendChild(l); w.appendChild(i); f.appendChild(w); l.textContent = label; return i; }
+      var fn = field("Meet name", "text", m ? m.title : "", "For example: December meet"), fd = field("Date", "date", m ? m.date : ""), fb = field("Beach", "text", m ? m.beach : "", "For example: Cox");
+      var row = el("div", "row"), ok = el("button", null, m ? "Save changes" : "Create meet"); ok.type = "submit";
+      row.appendChild(ok); row.appendChild(btn("Cancel", "ghost", function () { newForm = false; editId = ""; draw(); })); f.appendChild(row);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var info = { title: fn.value.replace(/\s+/g, " ").trim().slice(0, 40), date: fd.value, beach: fb.value.replace(/\s+/g, " ").trim().slice(0, 60) };
+        if (info.title.length < 2) return fail("Enter the meet name."); if (!T.dateOk(info.date)) return fail("Pick the meet date.");
+        newForm = false; editId = "";
+        run(m ? "Saving…" : "Creating…", m ? F.updateMeet(m.id, info) : F.createMeet(info));
+      });
+      return f;
+    }
+    function drawMeets() {
+      var top = el("section", "panel"), hd = el("div", "adm-divhead");
+      hd.appendChild(el("h2", null, "Meets")); hd.lastChild.style.flex = "1";
+      hd.appendChild(small("New meet", "", function () { newForm = !newForm; editId = ""; draw(); }));
+      top.appendChild(hd);
+      top.appendChild(el("p", "sub", "Create meets, manage divisions and heats, close a meet to publish its results, reopen or delete it."));
+      if (mnote) { var n = el("p", "jnote" + (mbad ? " bad" : ""), mnote); n.setAttribute("role", "status"); top.appendChild(n); }
+      if (newForm) top.appendChild(metaForm(null));
+      view.appendChild(top);
+      if (!meetsList) return view.appendChild(U.loadingBox("Loading meets…"));
+      if (!meetsList.length) { var e0 = el("section", "panel"); e0.appendChild(el("p", "hint", "No meets yet.")); return view.appendChild(e0); }
+      meetsList.forEach(function (m) {
+        var c = el("section", "panel adm-meet"), t = el("div", "adm-divhead"), closed = m.status === "closed";
+        t.appendChild(el("h3", "heat-title", m.title || "Club meet")); t.lastChild.style.flex = "1";
+        t.appendChild(el("span", "badge" + (closed ? " closed" : " live"), closed ? "Closed" : "Open")); c.appendChild(t);
+        c.appendChild(el("p", "when", [U.fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
+        var row = el("div", "jrow");
+        if (!closed) {
+          row.appendChild(small(manage === m.id ? "Hide heats" : "Manage heats", "ghost small", function () { setManage(m.id); }));
+          row.appendChild(small("Edit details", "ghost small", function () { editId = editId === m.id ? "" : m.id; newForm = false; draw(); }));
+          row.appendChild(tap("Close meet", "close:" + m.id, function () {
+            run("Closing…", once(m.id).then(function (map) {
+              var hs = Object.keys(map).map(function (k) { return map[k]; });
+              if (hs.some(function (h) { return h.status === "live"; })) throw bad("A heat is still live. Ask Judge 1 to set it to Finished first.");
+              var snap = T.publicMeet(Object.assign({ id: m.id }, m), map);
+              if (!snap.divisions.length) throw bad("Nothing has been scored in this meet yet.");
+              return F.closeMeet(m.id, snap);
+            }), function () { if (manage === m.id) setManage(m.id); });
+          }));
+        } else row.appendChild(small("Reopen", "ghost small", function () { run("Reopening…", F.reopenMeet(m.id)); }));
+        row.appendChild(small("Delete meet", "ghost small danger", function () { delId = delId === m.id ? "" : m.id; editId = ""; draw(); }));
+        c.appendChild(row);
+        if (editId === m.id) c.appendChild(metaForm(m));
+        if (delId === m.id) {
+          var f = el("form", "stack"); f.noValidate = true; f.appendChild(el("p", "err", "This permanently deletes " + (m.title || "this meet") + " and every score. Type DELETE to confirm."));
+          var r2 = el("div", "jrow"), ip = el("input", "jinput"); ip.type = "text"; ip.placeholder = "Type DELETE"; ip.autocomplete = "off";
+          var go = el("button", "danger", "Delete meet"); go.type = "submit";
+          r2.appendChild(ip); r2.appendChild(go); r2.appendChild(btn("Cancel", "ghost", function () { delId = ""; draw(); })); f.appendChild(r2); c.appendChild(f);
+          f.addEventListener("submit", function (e) {
+            e.preventDefault(); if (ip.value.trim() !== "DELETE") return fail("Type DELETE exactly to confirm.");
+            delId = ""; if (manage === m.id) { manage = ""; if (stopHeats) { stopHeats(); stopHeats = null; } }
+            run("Deleting…", F.heatIds(m.id).then(function (ids) { return F.deleteMeet(m.id, ids); }));
+          });
+        }
+        if (manage === m.id && !closed) c.appendChild(heatsPanel(m));
+        view.appendChild(c);
+      });
+    }
+    function heatsPanel(m) {
+      var box = el("div", "adm-heats");
+      if (!heatsMap) { box.appendChild(U.loadingBox("Loading heats…")); return box; }
+      var list = Object.keys(heatsMap).map(function (id) { var h = heatsMap[id]; return { id: id, division: h.division || "", di: h.di || 0, name: h.name || "", hi: h.hi || 0, status: h.status || "", n: Object.keys(h.s || {}).length }; })
+        .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); });
+      var divs = [], idx = {};
+      list.forEach(function (h) { var d = idx[h.division]; if (!d) { d = idx[h.division] = { name: h.division, di: h.di, heats: [] }; divs.push(d); } d.heats.push(h); });
+      divs.forEach(function (d) {
+        var dv = el("div", "adm-div2"), t = el("div", "adm-divhead");
+        t.appendChild(el("strong", "adm-dname", d.name)); t.lastChild.style.flex = "1";
+        var key = "div:" + d.name;
+        t.appendChild(small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }));
+        t.appendChild(small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }));
+        t.appendChild(tap("Delete division", "deldiv:" + d.name, function () {
+          if (divs.length < 2) return fail("A meet needs at least one division.");
+          run("Deleting…", F.deleteHeats(m.id, d.heats.map(function (h) { return h.id; })));
+        }));
+        dv.appendChild(t);
+        if (act && act.key === key) {
+          if (act.k === "rendiv") dv.appendChild(nameForm("New division name", d.name, "", function (v) {
+            if (divs.some(function (x) { return x !== d && x.name.toLowerCase() === v.toLowerCase(); })) return fail("There is already a division with that name.");
+            run("Saving…", F.renameDivision(m.id, d.heats.map(function (h) { return h.id; }), v));
+          }));
+          if (act.k === "addheat") dv.appendChild(nameForm("New heat name", "", "New heat name", function (v) {
+            if (d.heats.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
+            run("Adding…", F.addHeat(m.id, d.name, d.di, v, d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1));
+          }));
+        }
+        var ul = el("ul", "adm-heatlist");
+        d.heats.forEach(function (h) {
+          var li = el("li"), line = el("div", "adm-rider"), hk = "heat:" + h.id;
+          line.appendChild(el("span", "adm-name", h.name)); line.appendChild(el("small", "adm-n", h.n + (h.n === 1 ? " surfer" : " surfers") + (h.status === "live" ? " · live" : h.status === "complete" ? " · finished" : h.status === "closed" ? " · closed" : "")));
+          line.appendChild(small("Rename", "ghost small", function () { act = { k: "renheat", key: hk }; confirm = ""; draw(); }));
+          line.appendChild(tap("Delete", "delheat:" + h.id, function () {
+            if (d.heats.length < 2) return fail("A division needs at least one heat. Delete the division instead.");
+            run("Deleting…", F.deleteHeat(m.id, h.id));
+          }));
+          li.appendChild(line);
+          if (act && act.key === hk) li.appendChild(nameForm("New heat name", h.name, "", function (v) {
+            if (d.heats.some(function (x) { return x !== h && x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
+            run("Saving…", F.renameHeat(m.id, h.id, v));
+          }));
+          ul.appendChild(li);
+        });
+        dv.appendChild(ul); box.appendChild(dv);
+      });
+      var ad = el("div", "adm-div2"); ad.appendChild(small("Add division", "ghost small", function () { act = { k: "adddiv", key: "adddiv" }; confirm = ""; draw(); }));
+      if (act && act.k === "adddiv") ad.appendChild(nameForm("New division name", "", "New division name", function (v) {
+        if (divs.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); })) return fail("There is already a division with that name.");
+        var di = divs.reduce(function (a, x) { return Math.max(a, x.di); }, 0) + 1;
+        run("Adding…", F.addDivision(m.id, v, di));
+      }));
+      box.appendChild(ad); return box;
     }
 
     /* newsletter */
@@ -203,6 +357,7 @@
       c.appendChild(go); c.appendChild(note); view.appendChild(c);
     }
 
+    stops.push(F.listenMeets({}, function (l) { if (l) { meetsList = l; if (tab === "meets" && !isTyping()) draw(); else drawTabs(); } }));
     stops.push(F.listenList("signups", function (l) { if (l) { signups = l; if (tab === "signups" && !isTyping()) draw(); else drawTabs(); } }));
     stops.push(F.listenList("subscribers", function (l) { if (l) { subs = l; if (tab === "news") draw(); else drawTabs(); } }));
     function isTyping() { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
