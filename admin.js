@@ -134,7 +134,12 @@
         download("signups.csv", csv(rows));
       }));
       var all = btn("Copy all names", "ghost small", function () { copy(groups(list).map(function (g) { return g.name + "\n" + g.riders.map(function (r) { return r.name; }).join("\n"); }).join("\n\n"), all); });
-      menu.appendChild(all); tools.appendChild(menu); top.appendChild(tools); head.appendChild(top);
+      menu.appendChild(all);
+      if (list.length) menu.appendChild(tap("Delete all " + list.length + " sign-ups", "delall", function () {
+        var ids = list.map(function (s) { return s.id; });
+        Promise.all(ids.map(function (id) { return F.deleteListItem("signups", id); })).then(function () { snoteSet("Deleted " + ids.length + " sign-ups.", false); }).catch(function (e) { snoteSet(msg(e), true); });
+      }));
+      menu.open = confirm === "delall"; tools.appendChild(menu); top.appendChild(tools); head.appendChild(top);
       if (snote) { var sn = el("p", "jnote" + (sbad ? " bad" : ""), snote); sn.setAttribute("role", "status"); head.appendChild(sn); }
       if (!list.length) head.appendChild(el("p", "hint", "No sign-ups yet. They show here as soon as someone signs up on the Home page. People who sign up at the beach can be added with Add rider."));
       view.appendChild(head);
@@ -211,16 +216,17 @@
       for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t2 = a[i]; a[i] = a[j]; a[j] = t2; }
       return a;
     }
-    var FORMATS = [["auto", "Automatic"], ["finals", "Finals only"], ["semis", "Semi-finals + Finals"], ["quarters", "Quarters + Semis + Finals"]];
-    // A division's rounds. Automatic uses only what the numbers need; the organizer can force any format for a division.
+    var FORMATS = [["auto", "Automatic"], ["finals", "Start in Finals"], ["semis", "Start in Semi-finals"], ["quarters", "Start in Quarter-finals"]];
+    // Every division always gets all the rounds (quarter-finals, semi-finals, Finals), so late beach sign-ups can be placed anywhere.
+    // The format only decides where the riders START; Automatic picks the first round the numbers need.
     function roundNames(n, size, fmt) {
       var k = Math.max(1, Math.ceil(n / size)), names = [], i;
       if (fmt === "finals") k = 1; else if (fmt === "semis") k = 2; else if (fmt === "quarters") k = Math.min(4, Math.max(3, n));
-      if (k === 1) return { first: 1, names: ["Finals"] };
       if (k > 4) for (i = 1; i <= k; i++) names.push("Round 1 Heat " + i);
-      if (k > 2) { var q = Math.min(k, 4); for (i = 1; i <= q; i++) names.push("Quarter-Final Heat " + i); }
+      for (i = 1; i <= 4; i++) names.push("Quarter-Final Heat " + i);
       names.push("Semi-Final Heat 1", "Semi-Final Heat 2", "Finals");
-      return { first: k, names: names };
+      var start = k === 1 ? names.length - 1 : k === 2 ? names.length - 3 : k > 4 ? 0 : names.length - 7;
+      return { first: k, start: start, names: names };
     }
     // `existing` (the target meet's heats) lets a re-run keep riders who were added straight into heats and are not on the sign-up list.
     function buildPlan(list, size, seed, existing, fmts) {
@@ -231,7 +237,7 @@
         if (!sk.busy) sk.riders.forEach(function (nm) { if (!have[nname(nm)]) { have[nname(nm)] = 1; extra.push(nm); } });
         riders = shuffled(riders.concat(extra), seed);
         var rn = roundNames(riders.length, size, (fmts || {})[dn]), heats = rn.names.map(function (nm, hi) { return { name: nm, hi: hi, riders: [] }; });
-        riders.forEach(function (r, i) { heats[i % rn.first].riders.push(r); });
+        riders.forEach(function (r, i) { heats[rn.start + i % rn.first].riders.push(r); });
         var di = T.DIVISIONS.indexOf(dn); return { division: dn, di: di < 0 ? 100 + idx : di, heats: heats, n: riders.length, extra: extra };
       });
     }
@@ -247,7 +253,7 @@
     function planPanel(list) {
       var c = el("section", "panel adm-plan"), existing = planTarget !== "new" ? planHeats : null;
       c.appendChild(el("h3", "heat-title", "Create heats"));
-      c.appendChild(el("p", "sub", "Choose a format for each division. Automatic uses only the rounds the numbers need. Run this again after adding late riders: divisions that have not started are rebuilt, and started ones are never touched."));
+      c.appendChild(el("p", "sub", "Every division gets all its rounds. Choose where the riders start; Automatic picks the first round the numbers need, and empty rounds are there if you need them later. Run this again after adding late riders: divisions that have not started are rebuilt, and started ones are never touched."));
       var ctl = el("div", "jrow adm-ctl"), ts = el("select"), o1 = el("option", null, "A new meet (from the Sign-up page details)"), ss = el("select");
       ts.setAttribute("aria-label", "Meet to put the heats in"); o1.value = "new"; ts.appendChild(o1);
       (meetsList || []).filter(function (m) { return m.status !== "closed"; }).forEach(function (m) { var o = el("option", null, "Add to: " + m.title + " · " + U.fmtDate(m.date)); o.value = m.id; ts.appendChild(o); });
@@ -276,7 +282,7 @@
           FORMATS.forEach(function (f) { var o = el("option", null, f[1]); o.value = f[0]; fs.appendChild(o); }); fs.value = planFmt[d.division] || "auto";
           fs.addEventListener("change", function () { planFmt[d.division] = fs.value; draw(); }); line.appendChild(fs);
           if (d.extra.length) note = "Keeps " + d.extra.join(", ") + " (added straight into a heat).";
-          else if (!d.n) note = "Nobody yet. One empty Finals heat is made so walk-ups can be added.";
+          else if (!d.n) note = "Nobody yet. Empty heats are made so walk-ups can be added.";
           else if (d.n === 1) note = "Only 1 rider so far.";
         }
         row.appendChild(line);
@@ -418,6 +424,10 @@
       return ["j1", "j2", "j3", "j4"].some(function (k) { return h[k] && h[k][sid] && h[k][sid].length; }) || ((h.ov || {})[sid] || []).some(function (x) { return typeof x === "number" && x >= 0; });
     }
     function roundOf(name) { var t = String(name || "").toLowerCase(); return /quarter/.test(t) ? 1 : /semi/.test(t) ? 2 : /final/.test(t) ? 3 : 0; }
+    function startRound(heats) { // the earliest round that has riders in it; Finals when nobody is placed yet
+      var rs = heats.filter(function (h) { return h.n > 0; }).map(function (h) { return roundOf(h.name); });
+      return rs.length ? Math.min.apply(null, rs) : 3;
+    }
     function moveRider(m, fromId, sid, toId) {
       var from = heatsMap && heatsMap[fromId], to = heatsMap && heatsMap[toId]; if (!from || !to || fromId === toId) return;
       var name = ((from.s || {})[sid] || {}).n || "This rider";
@@ -472,7 +482,7 @@
           }));
           if (act.k === "walkin") dv.appendChild(nameForm("Rider name", "", "Rider name (walk-in)", function (v) {
             // goes to the first-round heat with the most room
-            var low = Math.min.apply(null, d.heats.map(function (h) { return roundOf(h.name); }));
+            var low = startRound(d.heats);
             var cands = d.heats.filter(function (h) { return roundOf(h.name) === low && h.status !== "closed"; });
             if (!cands.length) return fail("There is no open heat in " + d.name + " to add to.");
             if (d.heats.some(function (h) { return h.riders.some(function (r) { return nname(r.name) === nname(v); }); })) return fail(v + " is already in " + d.name + ".");
@@ -481,7 +491,7 @@
           }));
         }
         var ul = el("ul", "adm-heatlist");
-        var lowRound = Math.min.apply(null, d.heats.map(function (h) { return roundOf(h.name); }));
+        var lowRound = startRound(d.heats);
         d.heats.forEach(function (h) {
           var li = el("li", "adm-heat" + (h.n ? "" : " empty")), line = el("div", "adm-rider"), hk = "heat:" + h.id;
           line.appendChild(el("span", "adm-name", h.name));

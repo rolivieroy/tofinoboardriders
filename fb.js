@@ -77,6 +77,36 @@
       });
     }
   };
+  // When every heat of a round that has riders is finished, the top two of each heat move up to the next round.
+  // Riders are spread across the next round's heats (winner of heat 1 and runner-up of heat 2 meet, and so on) so heat-mates are split up.
+  // Returns null when nothing should move yet, else { writes: [{ heatId, name }], to: [heat names], skipped: [heat names] }.
+  T.advancePlan = function (map, min, division, doneId, doneStatus) {
+    var norm = function (x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+    var rd = function (n) { n = String(n || "").toLowerCase(); return /round 1/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
+    var hs = Object.keys(map).filter(function (k) { return (map[k].division || "") === division; }).map(function (k) {
+      return { id: k, h: map[k], r: rd(map[k].name), hi: map[k].hi || 0, status: k === doneId ? doneStatus : (map[k].status || ""), n: Object.keys(map[k].s || {}).length };
+    }).filter(function (x) { return x.r >= 0; }).sort(function (a, b) { return a.hi - b.hi; });
+    var cur = hs.filter(function (x) { return x.id === doneId; })[0];
+    if (!cur || cur.r >= 3 || (doneStatus !== "complete" && doneStatus !== "closed")) return null;
+    var round = hs.filter(function (x) { return x.r === cur.r && x.n > 0; });
+    if (!round.length || round.some(function (x) { return x.status !== "complete" && x.status !== "closed"; })) return null;
+    var nr = 9; hs.forEach(function (x) { if (x.r > cur.r && x.r < nr) nr = x.r; });
+    var targets = hs.filter(function (x) { return x.r === nr; });
+    if (!targets.length) return null;
+    var started = function (x) { return !!x.status || ["j1", "j2", "j3", "j4", "ov"].some(function (k) { return x.h[k] && Object.keys(x.h[k]).length; }); };
+    var have = {}; targets.forEach(function (t) { Object.keys(t.h.s || {}).forEach(function (sid) { have[norm(t.h.s[sid].n)] = 1; }); });
+    var writes = [], to = {}, skipped = {};
+    round.forEach(function (x, i) {
+      var v = T.heatView(x.id, x.h, min, 0), top = v.surfers.filter(function (s) { return s.scored || v.surfers.length <= 2; }).slice(0, 2);
+      top.forEach(function (s, p) {
+        var t = targets[(i + p) % targets.length], k = norm(s.name);
+        if (have[k]) return;
+        if (started(t)) { skipped[t.h.name] = 1; return; }
+        have[k] = 1; to[t.h.name] = 1; writes.push({ heatId: t.id, name: s.name });
+      });
+    });
+    return writes.length || Object.keys(skipped).length ? { writes: writes, to: Object.keys(to), skipped: Object.keys(skipped) } : null;
+  };
   // The heat as the public pages show it (a closed heat counts as finished). Heats nobody has started are hidden (null).
   T.publicHeat = function (v) {
     var hasData = v.surfers.some(function (s) { return s.waves.length; });
@@ -181,6 +211,11 @@
   F.setStatus = ready(function (meetId, heatId, status) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { status: status }); });
   F.addSurfer = ready(function (meetId, heatId, sid, name, order) {
     var u = {}; u["s." + sid] = { n: name, o: order }; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);
+  });
+  F.advance = ready(function (meetId, writes) { // add the riders who moved up (one write per heat)
+    var by = {}, t = Date.now();
+    writes.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s." + T.newId()] = { n: w.name, o: t + i }; });
+    return Promise.all(Object.keys(by).map(function (id) { return S.updateDoc(ref("meets", meetId, "heats", id), by[id]); }));
   });
   F.renameSurfer = ready(function (meetId, heatId, sid, name) {
     var u = {}; u["s." + sid + ".n"] = name; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);

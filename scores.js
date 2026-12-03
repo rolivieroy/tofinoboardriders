@@ -145,11 +145,12 @@
     var seatPicked = false;
     try { var sm = /[?&]seat=([1-4])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
     var SAVE_ERR = "Not saved. Check your connection and try again.";
-    function seatName() { return "Judge " + seat + (seat === 1 ? " (head judge)" : ""); }
+    var advMsg = "", solo = false; // solo: one device is the whole panel (for testing); its scores count as the official ones straight away
+    function seatName() { return solo ? "Solo (testing)" : "Judge " + seat + (seat === 1 ? " (head judge)" : ""); }
     function isHead() { return seat === 1; }
     function setTitle() { try { document.title = (me ? "Judge " + seat : "Judges") + " · Tofino Boardriders Club"; } catch (e) {} }
     function statusLabel(s) { return s === "live" ? "Live" : s === "complete" ? "Finished" : s === "closed" ? "Closed" : ""; }
-    function stamp() { return "Saved " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", second: "2-digit" }); }
+    function stamp() { return "Saved " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", second: "2-digit" }) + (advMsg ? " · " + advMsg : ""); }
     function r2(n) { return Math.round(n * 100) / 100; }
     function msg(e) { var c = e && e.code; return c === "permission-denied" ? "You do not have permission for that." : SAVE_ERR; }
 
@@ -158,11 +159,11 @@
       host.textContent = "";
       var p = el("section", "panel"), f = el("form", "stack"); f.noValidate = true;
       p.appendChild(el("h2", null, "Judges"));
-      p.appendChild(el("p", "sub", "Choose who you are, then enter the code from the organizer."));
+      p.appendChild(el("p", "sub", "Choose who you are, then enter the code from the organizer. Solo is for testing on your own: your scores count straight away."));
       p.appendChild(el("p", "level", "Log in as"));
-      p.appendChild(tabRow([{ id: "1", label: "Judge 1", sub: "head judge" }, { id: "2", label: "Judge 2" }, { id: "3", label: "Judge 3" }, { id: "4", label: "Judge 4" }],
-        seatPicked ? String(seat) : "", "Log in as", function (id) {
-          var typed = ($("j-code") || {}).value || ""; seat = parseInt(id, 10); seatPicked = true; showLogin(""); $("j-code").value = typed; $("j-code").focus();
+      p.appendChild(tabRow([{ id: "1", label: "Judge 1", sub: "head judge" }, { id: "2", label: "Judge 2" }, { id: "3", label: "Judge 3" }, { id: "4", label: "Judge 4" }, { id: "solo", label: "Solo", sub: "testing" }],
+        seatPicked ? (solo ? "solo" : String(seat)) : "", "Log in as", function (id) {
+          var typed = ($("j-code") || {}).value || ""; solo = id === "solo"; seat = solo ? 1 : parseInt(id, 10); seatPicked = true; showLogin(""); $("j-code").value = typed; $("j-code").focus();
         }));
       var fld = el("div", "field"), lb = el("label", null, "Judges' code"); lb.setAttribute("for", "j-code");
       var inp = el("input"); inp.type = "password"; inp.id = "j-code"; inp.autocomplete = "off"; inp.setAttribute("autocapitalize", "off");
@@ -172,7 +173,7 @@
       f.appendChild(fld); f.appendChild(err); f.appendChild(btn); p.appendChild(f); host.appendChild(p);
       f.addEventListener("submit", function (e) {
         e.preventDefault();
-        if (!seatPicked) { err.textContent = "Tap Judge 1, 2, 3 or 4 first."; return; }
+        if (!seatPicked) { err.textContent = "Tap Judge 1, 2, 3, 4 or Solo first."; return; }
         if (!inp.value) { err.textContent = "Enter the code."; return; }
         btn.disabled = true; btn.textContent = "Checking…";
         F.login(inp.value, seat, false).then(function (m2) {
@@ -183,13 +184,13 @@
       inp.focus();
     }
     function enter(m) {
-      me = m; seat = m.seat; role = m.role; setTitle();
+      me = m; seat = m.seat; role = m.role; solo = solo && seat === 1; try { sessionStorage.setItem("tbc:solo", solo ? "1" : ""); } catch (e) {} setTitle();
       try { history.replaceState(null, "", "?seat=" + seat); } catch (e) {}
       F.listenMeets({}, function (list) { if (list) meets = list; refresh(); });
       refresh();
     }
     function logout() {
-      F.logout().then(function () { me = null; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
+      F.logout().then(function () { me = null; solo = false; seatPicked = false; seat = 0; if (stopHeats) stopHeats(); stopHeats = null; curMeet = ""; heats = null; setTitle(); try { history.replaceState(null, "", location.pathname); } catch (e) {} showLogin(""); });
     }
 
     /* -- what is on screen: always built from the latest data -- */
@@ -309,6 +310,7 @@
     function saveWaves(s, arr, focus) {
       editing = null; focusId = focus || "";
       track(F.setScores(pick.meet, pick.heat, seat, s.id, arr));
+      if (solo) track(F.setOverride(pick.meet, pick.heat, s.id, arr.slice())); // solo: this one score is the official one
     }
     function setAllJudges(s, i, n) {
       var cur = ((heats[pick.heat].ov || {})[s.id] || []).slice(); while (cur.length < 15) cur.push(null);
@@ -319,7 +321,14 @@
     }
     function saveStatus(x) {
       var h = pick.heat, m = pick.meet;
-      track(F.setStatus(m, h, x).then(function () { return F.setLive(m, anyLive(h, x)); }));
+      advMsg = "";
+      track(F.setStatus(m, h, x).then(function () { return F.setLive(m, anyLive(h, x)); }).then(function () {
+        var mt = meetById(m), plan = heats && heats[h] ? T.advancePlan(heats, (mt && mt.min) || T.MIN_JUDGES, heats[h].division || "", h, x) : null;
+        if (!plan) return;
+        return (plan.writes.length ? F.advance(m, plan.writes) : Promise.resolve()).then(function () {
+          advMsg = (plan.writes.length ? "Moved " + plan.writes.length + " riders up to " + plan.to.join(", ") + "." : "") + (plan.skipped.length ? " " + plan.skipped.join(", ") + " has already started, so nobody was added." : "");
+        });
+      }));
     }
     function addSurfer(raw) {
       var h = currentHeat(), name = raw.replace(/\s+/g, " ").trim().slice(0, 40);
@@ -467,6 +476,6 @@
 
     // already logged in on this device? (the database remembers the device, not the code)
     showLoading(host, "Loading…");
-    F.me().then(function (m) { if (m && m.role === "judge" && m.seat >= 1) { seatPicked = true; enter(m); } else showLogin(""); });
+    F.me().then(function (m) { if (m && m.role === "judge" && m.seat >= 1) { try { solo = m.seat === 1 && sessionStorage.getItem("tbc:solo") === "1"; } catch (e) {} seatPicked = true; enter(m); } else showLogin(""); });
   })();
 })();
