@@ -179,7 +179,7 @@
           catch (x) { if (x && x.code === "permission-denied") { $("signupError").textContent = "That rider is already signed up for this meet with that email. To change something, cancel below and sign up again."; return; } throw x; }
         }
         var ul = $("doneList"); ul.textContent = "";
-        [["Meet", payload.meet], ["Rider", payload.name], ["Division", payload.division]].forEach(function (r) {
+        [["Rider", payload.name], ["Division", payload.division], ["Meet", payload.meet], ["When", [($("evDate") || {}).textContent, ($("evTime") || {}).textContent].filter(Boolean).join(" · ")], ["Where", ($("evBeach") || {}).textContent]].filter(function (r) { return r[1]; }).forEach(function (r) {
           var li = el("li"); li.appendChild(el("strong", null, r[0] + ": ")); li.appendChild(document.createTextNode(r[1])); ul.appendChild(li);
         });
         $("signupOpen").hidden = true; $("signupClosed").hidden = true; $("signupDone").hidden = false; $("signupDone").focus();

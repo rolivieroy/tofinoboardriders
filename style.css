@@ -294,3 +294,53 @@ a[hidden] { display: none !important; }
 .adm-emptyheats > summary::-webkit-details-marker { display: none; }
 .adm-emptyheats > summary::before { content: "▸ "; }
 .adm-emptyheats[open] > summary::before { content: "▾ "; }
+
+/* ---------- judge screen: easy to read, easy to tap ---------- */
+.jconnrow { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.jconn { font-size: 0.85rem; padding: 3px 10px 3px 22px; border-radius: 999px; position: relative; border: 1px solid var(--line); color: var(--ink); }
+.jconn::before { content: ""; position: absolute; left: 8px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #3fb870; }
+.jconn.wait::before { background: #e4b23a; } .jconn.bad::before, .jconn.off::before { background: #e5584c; }
+.jtest { background: #b3261e; color: #fff; padding: 10px 14px; border-radius: 10px; font-weight: 600; margin: 0 0 10px; }
+.jtip ol { margin: 6px 0 12px 1.2em; padding: 0; line-height: 1.5; }
+.jnow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 600; font-size: 1.05rem; }
+.jbanner { padding: 14px 16px; border-radius: 12px; font-weight: 700; letter-spacing: 0.04em; margin: 8px 0 10px; text-align: center; font-size: 1.1rem; }
+.jbanner.live { background: #1f8a4c; color: #fff; }
+.jbanner.wait { background: #3a4750; color: #eef3f6; font-size: 1rem; }
+.jbanner.over { background: #b3261e; color: #fff; }
+.jbanner.locked { background: #5b4a8a; color: #fff; }
+.jhelp { margin: 0 0 10px; } .jhelp summary { cursor: pointer; color: var(--muted, #9fb3c0); font-size: 0.92rem; } .jhelp p { margin: 6px 0 0; font-size: 0.95rem; }
+.jundo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(228, 178, 58, 0.16); border: 1px solid rgba(228, 178, 58, 0.5); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+button.padopen { width: 100%; min-height: 54px; font-size: 1.1rem; margin-top: 8px; }
+button.padsend { width: 100%; min-height: 56px; font-size: 1.15rem; margin: 10px 0 6px; }
+.pad { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.padshow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.padtitle { font-weight: 600; } .padval { font-size: 2.6rem; line-height: 1; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.padkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+button.padkey { min-height: 58px; font-size: 1.5rem; border-radius: 12px; padding: 0; }
+button.padkey.back { font-size: 1.3rem; }
+body.hc { font-size: 118%; }
+body.hc .panel, body.hc .jcard { border-color: #fff; }
+body.hc button { border-width: 2px; }
+body.hc .jbanner.wait { background: #1f2a31; border: 2px solid #fff; }
+@media print { .jbar, .jconnrow { display: none; } }
+
+/* ---------- admin guide + printing ---------- */
+.adm-guide > summary { cursor: pointer; font-weight: 600; }
+.adm-steps { margin: 10px 0 0 1.3em; padding: 0; line-height: 1.7; }
+.adm-steps li { margin-bottom: 4px; }
+.adm-tabhint { margin: 4px 0 10px; }
+.btnlink { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; text-decoration: none; color: var(--accent, #5bb4d4); }
+#printArea { display: none; }
+@media print {
+  body.printing > *:not(#printArea) { display: none !important; }
+  body.printing #printArea { display: block; color: #000; background: #fff; font-family: Arial, sans-serif; }
+  body.printing { background: #fff !important; }
+  #printArea h1 { font-size: 20pt; margin: 0 0 4pt; } #printArea h2 { font-size: 15pt; margin: 14pt 0 4pt; } #printArea h3 { font-size: 12pt; margin: 8pt 0 2pt; }
+  #printArea table { width: 100%; border-collapse: collapse; margin-top: 10pt; }
+  #printArea th, #printArea td { border: 1px solid #000; padding: 10pt 4pt; text-align: center; font-size: 11pt; }
+  #printArea td.pr-name { text-align: left; width: 26%; font-weight: 600; }
+  #printArea .pr-sheet { page-break-after: always; }
+}
+
+.how > summary { cursor: pointer; font-weight: 600; } .howlist { margin: 8px 0 0 1.2em; padding: 0; line-height: 1.6; }
+.nownext p { margin: 2px 0; font-weight: 600; }

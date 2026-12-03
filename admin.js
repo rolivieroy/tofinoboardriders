@@ -77,13 +77,31 @@
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
     });
     bar.appendChild(who); bar.appendChild(out); host.appendChild(bar);
-    var tabs = el("div"), view = el("div", "stack"); host.appendChild(tabs); host.appendChild(view);
+    var guide = el("details", "panel adm-guide"), tabs = el("div"), hint = el("p", "hint adm-tabhint"), view = el("div", "stack");
+    host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
+    var TAB_HINTS = { signups: "Sign-ups: who is coming. Add, move or remove riders here, then tap Create heats.", meets: "Meets: the heats and divisions of each meet. Close a meet when it is over to publish its results.",
+      news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page.", old: "Old results: add the past meets that were scored on paper." };
+    function drawGuide() { // a plain checklist for the day of a meet
+      guide.textContent = ""; guide.appendChild(el("summary", null, "Day-of checklist"));
+      var ol = el("ol", "adm-steps");
+      function step(text, label, fn) { var li = el("li"); li.appendChild(el("span", null, text + " ")); if (label) li.appendChild(small(label, "ghost small", fn)); ol.appendChild(li); }
+      step("Check who signed up.", "Open Sign-ups", function () { tab = "signups"; planOpen = false; draw(); window.scrollTo(0, 0); });
+      step("Add anyone who shows up at the beach, then create the heats.", "Create heats", function () { tab = "signups"; planOpen = true; walkinOpen = false; planHeats = null; draw(); window.scrollTo(0, 0); });
+      step("Look over the heat board. Fix names or move riders if needed.", "Open Meets", function () { tab = "meets"; draw(); window.scrollTo(0, 0); });
+      step("Print the score sheets as a paper backup (on the heat board).");
+      var li4 = el("li"); li4.appendChild(el("span", null, "Hand out the phones. Each judge opens the Judges page and logs in. Judge 1 first. "));
+      var lk = el("a", "btnlink", "Judges page"); lk.href = "judge.html"; li4.appendChild(lk); ol.appendChild(li4);
+      step("During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.");
+      step("When everything is done, close the meet to publish the results.", "Open Meets", function () { tab = "meets"; draw(); window.scrollTo(0, 0); });
+      guide.appendChild(ol);
+    }
+    drawGuide();
     function drawTabs() {
       tabs.textContent = "";
       tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }, { id: "old", label: "Old results" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
     }
     function count() { return (signups || []).filter(function (s) { return s.meet === pickMeet; }).length; }
-    function draw() { drawTabs(); view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite, old: drawOld })[tab](); }
+    function draw() { drawTabs(); hint.textContent = TAB_HINTS[tab] || ""; view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite, old: drawOld })[tab](); }
 
     /* sign-ups, grouped by division so the organizer can build the heats */
     function meets() {
@@ -451,7 +469,35 @@
       if (ridersAll.length) redo.appendChild(tap("Empty all heats (" + ridersAll.length + ")", "emptyall", function () {
         run("Emptying…", Promise.all(ridersAll.map(function (x) { return F.removeSurfer(m.id, x.heat, x.sid); })), function () { mnote = "Took " + ridersAll.length + " riders out of the heats. Riders who have scores were left in."; });
       }));
+      redo.appendChild(small("Print heat list", "ghost small", function () { printSheets("list"); }));
+      redo.appendChild(small("Print score sheets", "ghost small", function () { printSheets("scores"); }));
       box.appendChild(redo);
+      function printSheets(kind) { // paper backup: heat list, or one score sheet per heat for the judges
+        var pa = $("printArea"); if (pa) pa.remove(); pa = el("div"); pa.id = "printArea"; document.body.appendChild(pa);
+        var head = [m.title, U.fmtDate(m.date), m.beach].filter(Boolean).join(" · ");
+        if (kind === "list") {
+          pa.appendChild(el("h1", null, "Heat list")); pa.appendChild(el("p", null, head));
+          divs.forEach(function (d) {
+            var hs = d.heats.filter(function (h) { return h.n; }); if (!hs.length) return;
+            pa.appendChild(el("h2", null, d.name));
+            hs.forEach(function (h) { pa.appendChild(el("h3", null, h.name)); var ol = el("ol"); h.riders.forEach(function (r) { ol.appendChild(el("li", null, r.name)); }); pa.appendChild(ol); });
+          });
+        } else {
+          var any = false;
+          divs.forEach(function (d) { d.heats.forEach(function (h) {
+            if (!h.n) return; any = true;
+            var sec = el("section", "pr-sheet"); sec.appendChild(el("h1", null, d.name + " · " + h.name)); sec.appendChild(el("p", null, head + "     Judge: ______________"));
+            var tb = el("table"), tr = el("tr"); ["Surfer", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "Best 2", "Place"].forEach(function (c) { tr.appendChild(el("th", null, c)); }); tb.appendChild(tr);
+            h.riders.forEach(function (r) { var row = el("tr"); row.appendChild(el("td", "pr-name", r.name)); for (var k = 0; k < 10; k++) row.appendChild(el("td", null, "")); tb.appendChild(row); });
+            sec.appendChild(tb); pa.appendChild(sec);
+          }); });
+          if (!any) pa.appendChild(el("p", null, "There are no riders in the heats yet."));
+        }
+        document.body.classList.add("printing");
+        var done = function () { document.body.classList.remove("printing"); if (pa.parentNode) pa.remove(); window.removeEventListener("afterprint", done); };
+        window.addEventListener("afterprint", done);
+        setTimeout(function () { try { window.print(); } catch (e) { done(); } }, 50);
+      }
       var sizeRow = el("div", "jrow adm-sizerow"); sizeRow.appendChild(el("span", "jlabel", "Riders per heat:"));
       var ss = el("select"); ss.setAttribute("aria-label", "Riders per heat");
       [3, 4, 5, 6, 7, 8].forEach(function (n) { var o = el("option", null, String(n)); o.value = String(n); ss.appendChild(o); }); ss.value = String(heatSize);
@@ -469,7 +515,7 @@
         var total = d.heats.reduce(function (a, h) { return a + h.n; }, 0), dv = el("div", "adm-div2" + (total ? "" : " empty")), t = el("div", "adm-divhead");
         t.appendChild(el("strong", "adm-dname", d.name + (total ? " · " + total + (total === 1 ? " rider" : " riders") : ""))); t.lastChild.style.flex = "1";
         var key = "div:" + d.name;
-        t.appendChild(small("Add walk-in", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
+        t.appendChild(small("Add late rider", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
         t.appendChild(moreMenu(confirm === "deldiv:" + d.name, [
           small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }),
           small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }),

@@ -66,7 +66,7 @@
       var h = null;
       for (i = 0; i < d.heats.length; i++) if (d.heats[i].heat === st.heat) h = d.heats[i];
       if (!h) { h = d.heats[0]; st.heat = h.heat; }
-      box.appendChild(el("p", "level", "Category"));
+      box.appendChild(el("p", "level", "Division"));
       box.appendChild(tabRow(m.divisions.map(function (x) { return { id: x.name, label: x.name }; }), st.div, "Categories", function (id) { st.div = id; st.heat = ""; draw(); }));
       box.appendChild(el("p", "level", "Heat"));
       box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.heat, label: x.heat }; }), st.heat, "Heats", function (id) { st.heat = id; draw(); }, "heats"));
@@ -103,6 +103,15 @@
       return Object.keys(heatsMap).map(function (id) { return T.heatView(id, heatsMap[id], m.min || T.MIN_JUDGES, 0); })
         .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); }).map(T.publicHeat).filter(Boolean);
     }
+    function nowNext(m) { // which heat is on, and which one is next
+      if (!heatsMap || m.status === "closed") return null;
+      var vs = Object.keys(heatsMap).map(function (id) { return T.heatView(id, heatsMap[id], m.min || T.MIN_JUDGES, 0); })
+        .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); }).filter(function (v) { return v.surfers.length; });
+      var li = -1, i, nx = null; vs.forEach(function (v, k) { if (v.status === "live") li = k; });
+      for (i = li + 1; i < vs.length; i++) if (!vs[i].status) { nx = vs[i]; break; }
+      var live = li >= 0 ? vs[li] : null, inDiv = live ? vs.filter(function (v) { return v.division === live.division; }) : [];
+      return { live: live, pos: live ? inDiv.indexOf(live) + 1 : 0, of: inDiv.length, next: nx };
+    }
     function flat(snap) { var out = []; (snap || []).forEach(function (d) { d.heats.forEach(function (h) { out.push(h); }); }); return out; }
     function stamp() { if ($("liveStamp")) $("liveStamp").textContent = errored ? "Connection lost. Retrying…" : "Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", second: "2-digit" }); }
     function follow(m) { // listen to this meet's heats (or load its saved copy)
@@ -125,6 +134,13 @@
       }
       if (!heats.length) { stamp(); return host.appendChild(el("p", "hint idle", "No heats yet. Scores appear here as soon as the judges start.")); }
       var live = heats.filter(function (h) { return h.status === "live"; }), rest = heats.filter(function (h) { return h.status !== "live"; });
+      var nn = nowNext(m);
+      if (nn && (nn.live || nn.next)) {
+        var strip = el("div", "panel nownext");
+        if (nn.live) strip.appendChild(el("p", null, "Now: " + nn.live.division + " · " + nn.live.heat + (nn.of > 1 ? " (heat " + nn.pos + " of " + nn.of + " in " + nn.live.division + ")" : "")));
+        if (nn.next) strip.appendChild(el("p", null, (nn.live ? "Next up: " : "Starting soon: ") + nn.next.division + " · " + nn.next.heat));
+        host.appendChild(strip);
+      }
       if (live.length) host.appendChild(el("h2", "section-title", "In the water now"));
       live.forEach(function (h) { host.appendChild(card(h)); });
       if (!live.length) host.appendChild(el("p", "hint idle", "No heat is live right now. Showing the latest results."));
@@ -145,17 +161,34 @@
     if (!T.configured) return showMessage(host, "The scoring system is not connected yet.");
     var me = null, seat = 0, role = "judge", meets = [], pick = { meet: "", div: "", heat: "" }, heats = null, stopHeats = null, curMeet = "";
     var pending = 0, busy = false, editing = null, focusId = "", note = "", noteBad = false, form = null, confirmClose = false, confirmDel = false;
-    var seatPicked = false;
+    var seatPicked = false, pad = "", undo = null, pickerOpen = false, lastLive = "", undoTimer = 0;
+    function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+    function applyContrast() { try { document.body.classList.toggle("hc", store("tbc:hc") === "1"); } catch (e) {} }
     try { var sm = /[?&]seat=([1-4])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
+    if (!seatPicked) { var ls = store("tbc:seat"); if (/^[1-4]$/.test(ls || "")) { seat = parseInt(ls, 10); seatPicked = true; } }
+    applyContrast();
     var SAVE_ERR = "Not saved. Check your connection and try again.";
+    var TIP_HEAD = ["Pick the division and the heat.", "Check the names. Tap a name to fix it, or add a surfer.", "Tap Heat is Live when the heat starts.", "Judges type their scores on the number pad.", "Tap Heat is over when the heat ends. The best riders move up by themselves."];
+    var TIP_JUDGE = ["The heat opens by itself when Judge 1 makes it live.", "Tap a surfer, type the score on the number pad, then tap Send.", "Made a mistake? Tap Undo right after, or tap the wave to fix it."];
     var adding = null, addErr = "", advMsg = "", solo = false; // solo: one device is the whole panel (for testing); its scores count as the official ones straight away
     function seatName() { return solo ? "Solo (testing)" : "Judge " + seat + (seat === 1 ? " (head judge)" : ""); }
     function isHead() { return seat === 1; }
     function setTitle() { try { document.title = (me ? "Judge " + seat : "Judges") + " · Tofino Boardriders Club"; } catch (e) {} }
-    function statusLabel(s) { return s === "live" ? "Live" : s === "complete" ? "Finished" : s === "closed" ? "Closed" : ""; }
+    function statusLabel(s) { return s === "live" ? "Heat is Live" : s === "complete" ? "Heat is over" : s === "closed" ? "Locked" : "Waiting"; }
     function stamp() { return "Saved " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", second: "2-digit" }) + (advMsg ? " · " + advMsg : ""); }
     function r2(n) { return Math.round(n * 100) / 100; }
-    function msg(e) { var c = e && e.code; return c === "permission-denied" ? "You do not have permission for that." : SAVE_ERR; }
+    function msg(e) {
+      var c = e && e.code;
+      if (c === "permission-denied") return "This phone is not logged in as a judge any more, or that heat is locked. Log out and log in again.";
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return "No connection. It will save when the phone is back online.";
+      return SAVE_ERR;
+    }
+    function updateConn() { // the little dot at the top: are scores reaching the server?
+      var c = $("jConn"); if (!c) return;
+      var off = typeof navigator !== "undefined" && navigator.onLine === false, state = off ? "off" : noteBad ? "bad" : pending ? "wait" : "ok";
+      c.className = "jconn " + state; c.textContent = state === "off" ? "No connection" : state === "bad" ? "Problem saving" : state === "wait" ? "Saving…" : "Connected";
+    }
+    window.addEventListener("online", updateConn); window.addEventListener("offline", updateConn);
 
     /* -- login -- */
     function showLogin(m) {
@@ -181,7 +214,7 @@
         btn.disabled = true; btn.textContent = "Checking…";
         F.login(inp.value, seat, false).then(function (m2) {
           if (!m2) { err.textContent = "That code is not right."; btn.disabled = false; btn.textContent = "Log in"; return; }
-          enter(m2);
+          store("tbc:seat", solo ? "" : String(seat)); enter(m2);
         });
       });
       inp.focus();
@@ -219,7 +252,15 @@
       curMeet = pick.meet; heats = null; if (stopHeats) stopHeats(); stopHeats = null;
       if (!pick.meet) return;
       var mine = pick.meet;
-      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) heats = map; if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
+      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) { heats = map; autoFollow(); } if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
+    }
+    function autoFollow() { // judges 2 to 4 land on the live heat by themselves, once each time a heat goes live
+      if (isHead() || !heats || !pick.meet) return;
+      var live = views().filter(function (v) { return v.status === "live"; });
+      if (!live.length) { lastLive = ""; return; }
+      var l = live[0]; if (l.id === lastLive) return;
+      if (editing) { note = l.division + " · " + l.heat + " is live. Tap Change heat when you are ready."; noteBad = false; return; }
+      lastLive = l.id; if (pick.heat !== l.id) { pick.div = l.division; pick.heat = l.id; pad = ""; confirmClose = false; note = "Now scoring " + l.division + " · " + l.heat + "."; noteBad = false; }
     }
     function refresh() { // new data arrived: redraw, but never wipe something being typed
       if (!me) return;
@@ -234,8 +275,20 @@
       var bar = el("div", "jbar"), who = el("span", "jwho" + (seat ? " seat" + seat : ""), seatName()), acts = el("span", "jacts");
       var nb = el("button", "ghost small", "New meet"); nb.type = "button"; nb.addEventListener("click", function () { form = { mode: "new" }; draw(); });
       var out = el("button", "ghost small", "Log out"); out.type = "button"; out.addEventListener("click", logout);
-      if (isHead()) acts.appendChild(nb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
+      var hcb = el("button", "ghost small", "Big text"); hcb.type = "button"; hcb.setAttribute("aria-label", "Bigger text and stronger colours");
+      hcb.addEventListener("click", function () { store("tbc:hc", store("tbc:hc") === "1" ? "0" : "1"); applyContrast(); });
+      var conn = el("span", "jconn ok", "Connected"); conn.id = "jConn";
+      if (isHead()) acts.appendChild(nb); acts.appendChild(hcb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
+      var cl = el("div", "jconnrow"); cl.appendChild(conn); host.appendChild(cl); updateConn();
+      if (solo) host.appendChild(el("div", "jtest", "TEST MODE (Solo). This is not a real meet. Delete test meets in Admin when you are done."));
       if (form) return drawForm();
+      var tipKey = isHead() ? "tbc:tiph" : "tbc:tipj";
+      if (store(tipKey) !== "1") {
+        var tp = el("section", "panel jtip"), steps = isHead() ? TIP_HEAD : TIP_JUDGE, ol = el("ol");
+        tp.appendChild(el("h3", "heat-title", isHead() ? "How to run a heat" : "How to score"));
+        steps.forEach(function (x) { ol.appendChild(el("li", null, x)); }); tp.appendChild(ol);
+        var gt = el("button", "", "Got it"); gt.type = "button"; gt.addEventListener("click", function () { store(tipKey, "1"); draw(); }); tp.appendChild(gt); host.appendChild(tp);
+      }
       setTitle();
       var open = openMeets();
       if (!open.length) {
@@ -262,11 +315,18 @@
         box.appendChild(el("p", "when", [fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       } else box.appendChild(el("p", "when", [m.title, fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
-      box.appendChild(el("p", "level", "Category"));
+      var picking = isHead() || pickerOpen;
+      if (!picking) { // judges 2 to 4 see just the heat they are scoring
+        var cur = el("div", "jnow"); cur.appendChild(el("span", null, d.name + " · " + h.heat));
+        var cb = el("button", "ghost small", "Change heat"); cb.type = "button"; cb.addEventListener("click", function () { pickerOpen = true; draw(); }); cur.appendChild(cb); box.appendChild(cur);
+        host.appendChild(box); var ar = el("div", null); ar.id = "jHeat"; host.appendChild(ar); renderHeat(); return;
+      }
+      if (!isHead()) { var dn = el("button", "ghost small", "Done choosing"); dn.type = "button"; dn.addEventListener("click", function () { pickerOpen = false; draw(); }); box.appendChild(dn); }
+      box.appendChild(el("p", "level", "Division"));
       box.appendChild(tabRow(divs.map(function (x) { return { id: x.name, label: x.name }; }), pick.div, "Categories", function (id) { pick.div = id; pick.heat = ""; editing = null; adding = null; draw(); }));
       if (isHead()) box.appendChild(addBar("division", "Add division", divs, d));
       box.appendChild(el("p", "level", "Heat"));
-      box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; adding = null; confirmClose = false; confirmDel = false; draw(); }, "heats"));
+      box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; adding = null; confirmClose = false; confirmDel = false; if (!isHead()) pickerOpen = false; draw(); }, "heats"));
       if (isHead()) box.appendChild(addBar("heat", "Add heat", divs, d));
       host.appendChild(box);
       var area = el("div", null); area.id = "jHeat"; host.appendChild(area);
@@ -343,8 +403,8 @@
     /* -- saving: shows at once (the database applies it locally), the note says when it reached the server -- */
     function track(p) {
       pending++; note = "Saving…"; noteBad = false;
-      p.then(function () { pending--; if (!pending) { note = stamp(); noteBad = false; if ($("jHeat")) renderHeat(); } })
-        .catch(function (e) { pending--; note = "A change did not save. " + msg(e); noteBad = true; if ($("jHeat")) renderHeat(); });
+      p.then(function () { pending--; if (!pending) { note = stamp(); noteBad = false; if ($("jHeat")) renderHeat(); } updateConn(); })
+        .catch(function (e) { pending--; note = "A change did not save. " + msg(e); noteBad = true; if ($("jHeat")) renderHeat(); updateConn(); });
       return p;
     }
     function ids() { return { m: pick.meet, h: pick.heat }; }
@@ -435,41 +495,55 @@
           ch.appendChild(dots);
           ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? "avg " + score(s.avg[i]) : (mineHere ? ((s.n && s.n[i] ? s.n[i] : 1) + " of " + heat.min + " in") : (seen ? seen.length : 0) + " of " + heat.min + " in. Waiting on you")));
         }
-        if (!ro && mineHere) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; focusId = "je-" + s.id; renderHeat(); });
+        if (!ro && mineHere) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; pad = String(s.waves[i]); renderHeat(); });
         chips.appendChild(ch);
       })(wi0);
       c.appendChild(chips);
       if (ro) return c;
 
-      var ed = editing && editing.kind === "wave" && editing.id === s.id ? editing : null, line = el("div", "jrow");
-      if (ed) {
-        var wi = inputBox("je-" + s.id, String(s.waves[ed.i] != null ? s.waves[ed.i] : ""), "Score", true);
-        var save = function () {
-          var n = parseScore(wi.value); if (n === null) { note = "Enter a score from 0 to 10."; noteBad = true; return renderHeat(); }
-          var arr = s.waves.slice(); arr[ed.i] = n; saveWaves(s, arr, "jw-" + s.id);
-        };
-        onEnter(wi, save);
-        line.appendChild(el("span", "jlabel", "Wave " + (ed.i + 1)));
-        line.appendChild(wi); line.appendChild(btn("Save", "", save));
-        line.appendChild(btn("Delete wave", "ghost danger", function () { var arr = s.waves.slice(); arr.splice(ed.i, 1); saveWaves(s, arr, "jw-" + s.id); }));
-        if (seat === 1) line.appendChild(btn("Set for all judges", "ghost small", function () {
-          var n = parseScore(wi.value); if (n === null) { note = "Enter a score from 0 to 10."; noteBad = true; return renderHeat(); }
-          setAllJudges(s, ed.i, n);
-        }));
-        line.appendChild(btn("Cancel", "ghost", function () { editing = null; renderHeat(); }));
-      } else {
-        var wn = inputBox("jw-" + s.id, "", s.waves.length >= 15 ? "Max 15 waves" : "Wave " + (s.waves.length + 1) + " score", true);
-        if (s.waves.length >= 15) wn.disabled = true;
-        var add = function () {
-          var n = parseScore(wn.value); if (n === null) { note = "Enter a score from 0 to 10."; noteBad = true; focusId = "jw-" + s.id; return renderHeat(); }
-          saveWaves(s, s.waves.concat([n]), "jw-" + s.id);
-        };
-        onEnter(wn, add);
-        line.appendChild(wn); line.appendChild(btn("Add wave", "", add));
-        if (s.waves.length >= 15) line.lastChild.disabled = true;
+      var ed = editing && (editing.kind === "wave" || editing.kind === "add") && editing.id === s.id ? editing : null;
+      if (!ed) { // one big button; the number pad opens under it
+        var full = s.waves.length >= 15, ab = btn(full ? "Maximum 15 waves" : "+ Score wave " + (s.waves.length + 1), "padopen", function () { editing = { kind: "add", id: s.id }; pad = ""; renderHeat(); });
+        ab.disabled = busy || full; c.appendChild(ab); return c;
       }
-      c.appendChild(line);
+      c.appendChild(padBlock(heat, s, ed));
       return c;
+    }
+    function pressKey(k) { // the number pad: only a score from 0 to 10 with at most two decimals can be typed
+      if (k === "back") { pad = pad.slice(0, -1); return; }
+      var next = pad === "0" && k !== "." ? k : (k === "." && !pad ? "0." : pad + k);
+      if (k === "." && pad.indexOf(".") >= 0) return;
+      if (!/^\d{0,2}(\.\d{0,2})?$/.test(next) || parseFloat(next) > 10) return;
+      pad = next;
+    }
+    function padBlock(heat, s, ed) {
+      var wrap = el("div", "pad"), isEdit = ed.kind === "wave", wn = isEdit ? ed.i : s.waves.length;
+      var show = el("div", "padshow"), val = el("strong", "padval");
+      show.appendChild(el("span", "padtitle", s.name + " · Wave " + (wn + 1))); show.appendChild(val); wrap.appendChild(show);
+      var send = btn("", "padsend", function () {
+        var n = parseScore(pad); if (n === null) return;
+        var arr = s.waves.slice(); if (isEdit) arr[ed.i] = n; else arr.push(n);
+        setUndo(s, "Sent " + score(n) + " for " + s.name + " (wave " + (wn + 1) + ").");
+        saveWaves(s, arr, "");
+      });
+      function sync() { var n = parseScore(pad); val.textContent = pad || "–"; send.textContent = n === null ? "Type a score" : "Send " + score(n) + " for " + s.name; send.disabled = busy || n === null; }
+      var grid = el("div", "padkeys");
+      ["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "back"].forEach(function (k) {
+        var kb = el("button", "padkey" + (k === "back" ? " back" : ""), k === "back" ? "⌫" : k); kb.type = "button"; kb.disabled = busy;
+        kb.setAttribute("aria-label", k === "back" ? "Delete last digit" : k); kb.addEventListener("click", function () { pressKey(k); sync(); }); grid.appendChild(kb);
+      });
+      wrap.appendChild(grid); wrap.appendChild(send);
+      var row = el("div", "jrow");
+      row.appendChild(btn("Cancel", "ghost", function () { editing = null; pad = ""; renderHeat(); }));
+      if (isEdit) {
+        row.appendChild(btn("Delete wave", "ghost danger", function () { var arr = s.waves.slice(); arr.splice(ed.i, 1); setUndo(s, "Deleted wave " + (ed.i + 1) + " for " + s.name + "."); saveWaves(s, arr, ""); }));
+        if (isHead()) row.appendChild(btn("Use my score as the final score", "ghost small", function () { var n = parseScore(pad); if (n === null) { note = "Type a score first."; noteBad = true; return renderHeat(); } setAllJudges(s, ed.i, n); }));
+      }
+      wrap.appendChild(row); sync(); return wrap;
+    }
+    function setUndo(s, text) { // for ten seconds after a change, one tap puts it back
+      undo = { sid: s.id, prev: s.waves.slice(), heat: pick.heat, text: text, until: Date.now() + 10000 };
+      clearTimeout(undoTimer); undoTimer = setTimeout(function () { if (undo && Date.now() >= undo.until - 50) { undo = null; if (!editing && $("jHeat")) renderHeat(); } }, 10100);
     }
 
     function renderHeat() {
@@ -477,26 +551,36 @@
       var heat = currentHeat(); if (!heat) return;
       var typed = {}, act = document.activeElement && document.activeElement.id;
       [].forEach.call(area.querySelectorAll("input"), function (i) { if (i.id && i.value) typed[i.id] = i.value; });
-      if (act && !focusId && area.contains(document.activeElement) && /^j(w|e|n)-|^jAddName$/.test(act)) focusId = act;
+      if (act && !focusId && area.contains(document.activeElement) && /^jn-|^jAddName$/.test(act)) focusId = act;
       area.textContent = "";
       var box = el("section", "panel jheat"), t = el("h3", "heat-title", heat.division + " · " + heat.heat);
-      var b = badge({ status: heat.status }) || (heat.status === "closed" ? el("span", "badge closed", "Closed") : null); if (b) t.appendChild(b);
       box.appendChild(t);
-      var closed = heat.status === "closed";
-      if (seat) box.appendChild(el("p", "hint", "You are " + seatName() + ". Type your own score for each wave. A wave counts once " + heat.min + " judges have scored it, as the average of everyone who has. You only see your own scores."));
+      var closed = heat.status === "closed", kind = heat.status === "live" ? "live" : heat.status === "complete" ? "over" : closed ? "locked" : "wait";
+      var banText = kind === "live" ? "HEAT IS LIVE" : kind === "over" ? "HEAT IS OVER" : kind === "locked" ? "HEAT IS LOCKED" : (isHead() ? "WAITING. Tap Heat is Live when the heat starts." : "WAITING for Judge 1 to start the heat");
+      var ban = el("div", "jbanner " + kind, banText); ban.setAttribute("role", "status"); box.appendChild(ban);
+      if (seat) { var hp = el("details", "jhelp"); hp.appendChild(el("summary", null, "How scoring works")); hp.appendChild(el("p", null, "Type your own score for each wave. The best 2 waves count. A wave counts once " + heat.min + " judges have scored it (the average of their scores). You only see your own scores until then.")); box.appendChild(hp); }
       else box.appendChild(el("p", "hint", "You are scoring on your own: the scores you type are the official wave scores."));
-      if (!isHead()) box.appendChild(el("p", "jstate", "Heat status: " + (statusLabel(heat.status) || "Not started") + ". Judge 1 starts and finishes the heat."));
-      else if (!closed) {
+      if (isHead() && !closed) {
         var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Heat status");
-        [["", "Not started", ""], ["live", "Live", "live"], ["complete", "Finished", "complete"]].forEach(function (x) {
+        [["", "Waiting", ""], ["live", "Heat is Live", "live"], ["complete", "Heat is over", "complete"]].forEach(function (x) {
           var sb = el("button", "segbtn" + (heat.status === x[2] ? " on" : ""), x[1]); sb.type = "button"; sb.disabled = busy;
           sb.setAttribute("aria-pressed", String(heat.status === x[2]));
           sb.addEventListener("click", function () { if (heat.status !== x[2]) saveStatus(x[0]); });
           seg.appendChild(sb);
         });
         box.appendChild(seg);
-        box.appendChild(el("p", "hint", "Set the heat to Live when it starts. It then shows on the Live page, and every score you add appears there within a second or two."));
-      } else box.appendChild(el("p", "hint", "This heat is closed. Scores and names are locked until it is reopened."));
+      } else if (closed) box.appendChild(el("p", "hint", "This heat is locked. Scores and names cannot change until it is unlocked."));
+      if (isHead() && (heat.status === "complete" || closed)) { // one tap to the next heat that has riders and has not started
+        var vs = views(), idx = -1, nx = null, q;
+        for (q = 0; q < vs.length; q++) if (vs[q].id === heat.id) idx = q;
+        for (q = idx + 1; q < vs.length; q++) if (vs[q].surfers.length && !vs[q].status) { nx = vs[q]; break; }
+        if (nx) { var nb2 = btn("Next up: " + nx.division + " · " + nx.heat + "  →", "padsend", function () { pick.div = nx.division; pick.heat = nx.id; editing = null; pad = ""; confirmClose = false; draw(); }); box.appendChild(nb2); }
+      }
+      if (undo && undo.heat === pick.heat && Date.now() < undo.until) {
+        var ub = el("div", "jundo"); ub.appendChild(el("span", null, undo.text));
+        ub.appendChild(btn("Undo", "ghost small", function () { var u = undo; undo = null; saveWaves({ id: u.sid }, u.prev, ""); }));
+        box.appendChild(ub);
+      }
       var st = el("p", "jnote" + (noteBad ? " bad" : ""), note); st.setAttribute("role", "status"); box.appendChild(st);
       if (!heat.surfers.length) box.appendChild(el("p", "hint", isHead() ? "No surfers in this heat yet. Add the first one below." : "No surfers in this heat yet. Judge 1 adds the surfers."));
       heat.surfers.forEach(function (s) { box.appendChild(surferCard(heat, s)); });
@@ -506,8 +590,8 @@
       }
       if (isHead()) {
         var more = el("div", "jrow");
-        more.appendChild(closed ? btn("Reopen heat", "", function () { saveStatus("complete"); })
-          : btn(confirmClose ? "Tap again to close heat" : "Close heat", "ghost small", function () { if (!confirmClose) { confirmClose = true; renderHeat(); } else { confirmClose = false; saveStatus("closed"); } }));
+        more.appendChild(closed ? btn("Unlock heat", "", function () { saveStatus("complete"); })
+          : btn(confirmClose ? "Tap again to lock heat" : "Lock heat (no more changes)", "ghost small", function () { if (!confirmClose) { confirmClose = true; renderHeat(); } else { confirmClose = false; saveStatus("closed"); } }));
         if (!heat.surfers.length && !heat.status) // only an empty heat nobody has started can be deleted here
           more.appendChild(btn(confirmDel ? "Tap again to delete heat" : "Delete empty heat", "ghost small danger", function () {
             if (!confirmDel) { confirmDel = true; return renderHeat(); }
