@@ -82,3 +82,8 @@ The riders who moved up from it are taken out of the next round, as long as that
 
 ## Adding a Round of 16 heat on the day
 On the Judges page (Judge 1 or Solo), **+ Round of 16 heat** shows a list of Round of 16 Heat 1 to 16 that are not in the division yet. There is no free-text heat name any more. These heats sort before the quarter-finals, and their top 2 move up like any other round. Heats made by Create heats keep the name "Round 1 Heat n".
+
+## Jersey colours and the Live badge
+- Each rider in a heat gets a jersey colour: yellow, red, blue, white, green, black, pink, orange (in that order). Judge 1 taps the colour chip on a rider to change it; if someone else has that colour, the two swap. Once a heat is live the colours are saved, so they stay put if a rider is removed. Colours show on the Judges page, the public Live page and the Admin heat board.
+- While a heat is live, the Live tab in the menu shows a red pulsing dot and "Live now".
+- No rules change is needed for these.

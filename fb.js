@@ -17,10 +17,27 @@
   T.newId = newId;
 
   /* ---------- scoring (best two waves added) ---------- */
+  /* ---------- jersey colours: who is who without names ---------- */
+  T.COLORS = [["yellow", "Yellow", "#F2B21E"], ["red", "Red", "#D4402B"], ["blue", "Blue", "#2A6FDB"], ["white", "White", "#F5F5F5"], ["green", "Green", "#2E9E4F"], ["black", "Black", "#1B1B1B"], ["pink", "Pink", "#F08CB4"], ["orange", "Orange", "#F27D21"]];
+  T.colorInfo = function (id) { for (var i = 0; i < T.COLORS.length; i++) if (T.COLORS[i][0] === id) return { id: id, name: T.COLORS[i][1], hex: T.COLORS[i][2] }; return null; };
+  // Colour of every rider in a heat doc: a saved colour (c) stays; riders without one take the first free colour in order (yellow, red, ...).
+  T.heatColors = function (h) {
+    var s = h.s || {}, sids = Object.keys(s).sort(function (a, b) { return (s[a].o || 0) - (s[b].o || 0) || (a < b ? -1 : 1); }), used = {}, out = {};
+    sids.forEach(function (sid) { var c = s[sid].c; if (c && T.colorInfo(c) && !used[c]) { out[sid] = c; used[c] = 1; } });
+    var free = T.COLORS.map(function (x) { return x[0]; }).filter(function (c) { return !used[c]; });
+    sids.forEach(function (sid) { if (!out[sid]) out[sid] = free.shift() || null; });
+    return out;
+  };
+  // Give one rider a colour. Whoever had it takes the colour that rider had (a swap). Returns the whole heat's colours.
+  T.recolor = function (h, sid, color) {
+    var cur = T.heatColors(h), old = cur[sid];
+    Object.keys(cur).forEach(function (x) { if (x !== sid && cur[x] === color) cur[x] = old; });
+    cur[sid] = color; return cur;
+  };
   // One heat document -> the heat as people see it. `seat` (1 to 4) adds that judge's own scores for the judges' screen.
   T.heatView = function (id, h, min, seat) {
     var out = { id: id, division: h.division || "", heat: h.name || "", status: h.status || "", di: h.di || 0, hi: h.hi || 0, surfers: [], min: min };
-    var sids = Object.keys(h.s || {}).sort(function (a, b) { return (h.s[a].o || 0) - (h.s[b].o || 0) || (a < b ? -1 : 1); });
+    var sids = Object.keys(h.s || {}).sort(function (a, b) { return (h.s[a].o || 0) - (h.s[b].o || 0) || (a < b ? -1 : 1); }), cmap = T.heatColors(h);
     sids.forEach(function (sid) {
       var info = h.s[sid], ov = (h.ov || {})[sid] || [], cols = [];
       for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
@@ -37,7 +54,7 @@
         avg.push(official); n.push(cnt);
         if (official !== null) { waves.push(official); j.push(row); }
       }
-      var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null };
+      var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null, color: cmap[sid] || null };
       if (anyJ) s.j = j;
       if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
@@ -165,6 +182,7 @@
     if (st === "upcoming" || !v.surfers.length) return null;
     return { division: v.division, heat: v.heat, status: st, surfers: v.surfers.map(function (s) {
       var o = { name: s.name, waves: s.waves, best: s.best, total: s.total, rank: s.rank };
+      if (v.status === "live" && s.color) o.color = s.color;
       if (s.lead != null) o.lead = s.lead; if (s.needed != null) o.needed = s.needed; if (s.j) o.j = s.j;
       return o;
     }) };
@@ -276,6 +294,10 @@
     removes.forEach(function (x) { (by[x.heatId] = by[x.heatId] || {})["s." + x.sid] = S.deleteField(); });
     adds.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s.adv_" + w.from + "_" + String(w.name).toLowerCase().replace(/[^a-z0-9]/g, "")] = { n: w.name, o: t + i, f: w.from }; }); // fixed id: two devices doing this at once make one rider, not two
     return Promise.all(Object.keys(by).map(function (id) { return S.updateDoc(ref("meets", meetId, "heats", id), by[id]); }));
+  });
+  F.setColors = ready(function (meetId, heatId, map) { // save every rider's jersey colour in one write
+    var u = {}; Object.keys(map).forEach(function (sid) { if (map[sid]) u["s." + sid + ".c"] = map[sid]; });
+    return Object.keys(u).length ? S.updateDoc(ref("meets", meetId, "heats", heatId), u) : Promise.resolve();
   });
   F.renameSurfer = ready(function (meetId, heatId, sid, name) {
     var u = {}; u["s." + sid + ".n"] = name; return S.updateDoc(ref("meets", meetId, "heats", heatId), u);

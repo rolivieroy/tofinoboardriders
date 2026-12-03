@@ -474,7 +474,7 @@
       var box = el("div", "adm-heats");
       if (!heatsMap) { box.appendChild(U.loadingBox("Loading heats…")); return box; }
       var list = Object.keys(heatsMap).map(function (id) {
-        var h = heatsMap[id], riders = Object.keys(h.s || {}).map(function (sid) { return { sid: sid, name: h.s[sid].n || "", o: h.s[sid].o || 0, scored: hasScores(h, sid) }; }).sort(function (a, b2) { return a.o - b2.o; });
+        var h = heatsMap[id], cm = T.heatColors(h), riders = Object.keys(h.s || {}).map(function (sid) { return { sid: sid, name: h.s[sid].n || "", o: h.s[sid].o || 0, color: cm[sid], scored: hasScores(h, sid) }; }).sort(function (a, b2) { return a.o - b2.o; });
         return { id: id, division: h.division || "", di: h.di || 0, name: h.name || "", hi: h.hi || 0, status: h.status || "", n: riders.length, riders: riders };
       }).sort(function (a, b2) { return (a.di - b2.di) || (a.hi - b2.hi); });
       var divs = [], idx = {};
@@ -565,7 +565,7 @@
           if (h.riders.length) {
             var chips = el("div", "adm-chips2");
             h.riders.forEach(function (r) {
-              var chip = el("span", "adm-chip" + (r.scored ? " scored" : "")); chip.appendChild(el("span", null, r.name));
+              var chip = el("span", "adm-chip" + (r.scored ? " scored" : "")); var rc = r.color && T.colorInfo(r.color); if (rc) { var rsw = el("i", "cdot"); rsw.style.background = rc.hex; rsw.title = rc.name; chip.appendChild(rsw); } chip.appendChild(el("span", null, r.name));
               if (r.scored) chip.title = "Has scores: cannot be moved";
               else {
                 var mv = el("select", "adm-move"); mv.setAttribute("aria-label", "Move " + r.name + " to another heat");

@@ -67,7 +67,7 @@
   (function liveTab() {
     var links = [].slice.call(document.querySelectorAll('nav a[href="live.html"]')).filter(function (a) { return !a.getAttribute("aria-current"); });
     if (!links.length) return;
-    function show(on) { links.forEach(function (a) { a.hidden = !on; }); if ($("homeLive")) $("homeLive").hidden = !on; }
+    function show(on) { links.forEach(function (a) { a.hidden = !on; a.classList.toggle("islive", !!on); }); if ($("homeLive")) $("homeLive").hidden = !on; }
     show(!!memGet("islive"));
     function check() {
       if (document.hidden || !window.TBC || !TBC.configured) return;
@@ -106,7 +106,10 @@
       var open = !!openNames[s.name];
       btn.setAttribute("aria-expanded", String(open));
       btn.appendChild(el("span", "rk", s.rank ? String(s.rank) : "–"));
+      var ci = s.color && window.TBC && TBC.colorInfo ? TBC.colorInfo(s.color) : null;
+      if (ci) { var sw = el("i", "cdot"); sw.style.background = ci.hex; sw.title = ci.name + " jersey"; btn.appendChild(sw); }
       var who = el("span", "who"); who.appendChild(el("span", "nm", s.name));
+      if (ci) who.appendChild(el("small", "cname", ci.name));
       if (live && s.rank === 1 && s.lead != null && heat.surfers.length > 1) who.appendChild(el("small", "note-lead", "Leads by " + score(s.lead)));
       if (live && s.needed != null) who.appendChild(el("small", "note-need", "Needs " + score(s.needed)));
       btn.appendChild(who);

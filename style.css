@@ -348,3 +348,21 @@ span.jchip:not(.best) { border-color: transparent; background: transparent; padd
 .jfix { border: 2px solid #e4b23a; border-radius: 10px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; line-height: 1.4; }
 .foot-copy { font-size: 0.8rem; opacity: 0.75; margin: 0.5rem 0 0; }
 .jselect { min-height: 44px; font: inherit; padding: 0 10px; border-radius: 8px; max-width: 100%; }
+
+/* jersey colours */
+.cdot { display: inline-block; flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128,128,128,.8); vertical-align: -2px; margin-right: 6px; }
+.surfer-btn .cdot { width: 18px; height: 18px; margin: 0 8px 0 0; align-self: center; }
+.cname { color: var(--muted); font-size: 0.8rem; }
+.cchip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.85rem; padding: 4px 10px; min-height: 36px; border-radius: 999px; border: 1px solid var(--line, rgba(128,128,128,.5)); background: transparent; color: var(--ink); }
+button.cchip { cursor: pointer; } span.cchip { border-color: transparent; padding-left: 0; }
+.cchip .cdot { width: 18px; height: 18px; margin: 0; }
+.cpick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.cswatch { position: relative; width: 52px; height: 52px; border-radius: 12px; border: 2px solid rgba(128,128,128,.8); cursor: pointer; }
+.cswatch.on { outline: 3px solid var(--vest); outline-offset: 2px; }
+.cswatch .cwl { position: absolute; left: 0; right: 0; bottom: -18px; font-size: 0.7rem; color: var(--muted); text-align: center; }
+.cpick { padding-bottom: 20px; }
+.tabs a.islive { color: #e5392b; }
+.tabs a.islive::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: #e5392b; margin-right: 0.4em; vertical-align: 0.05em; animation: livepulse 1.4s ease-in-out infinite; }
+.tabs a.islive::after { content: " now"; }
+@keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { .tabs a.islive::before { animation: none; } }

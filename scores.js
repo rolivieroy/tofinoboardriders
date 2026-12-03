@@ -160,7 +160,7 @@
     var host = $("judgeApp");
     if (!T.configured) return showMessage(host, "The scoring system is not connected yet.");
     var me = null, seat = 0, role = "judge", meets = [], pick = { meet: "", div: "", heat: "" }, heats = null, stopHeats = null, curMeet = "";
-    var pending = 0, busy = false, editing = null, focusId = "", note = "", noteBad = false, form = null, confirmClose = false, confirmDel = false, confirmWave = "", pendingSince = 0, presMap = {}, stopPres = null, beatTimer = 0, presTimer = 0;
+    var pending = 0, busy = false, editing = null, focusId = "", note = "", noteBad = false, form = null, confirmClose = false, confirmDel = false, confirmWave = "", colorPick = "", pendingSince = 0, presMap = {}, stopPres = null, beatTimer = 0, presTimer = 0;
     var seatPicked = false, pad = "", undo = null, pickerOpen = false, lastLive = "", undoTimer = 0;
     function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
     try { var sm = /[?&]seat=([1-4])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
@@ -270,7 +270,7 @@
       curMeet = pick.meet; heats = null; if (stopHeats) stopHeats(); stopHeats = null;
       if (!pick.meet) return;
       var mine = pick.meet;
-      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) { heats = map; autoFollow(); autoAdvance(); } if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
+      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) { heats = map; autoFollow(); autoAdvance(); autoColors(); } if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
     }
     function autoFollow() { // judges 2 to 4 land on the live heat by themselves, once each time a heat goes live
       if (isHead() || !heats || !pick.meet) return;
@@ -443,6 +443,16 @@
       if (solo) track(F.setOverride(pick.meet, pick.heat, s.id, arr.slice())); // solo: this one score is the official one
     }
     var fixKeys = {};
+    function autoColors() { // once a heat is live the jersey colours are saved, so they stay put if someone is removed or added
+      if (!isHead() || !heats || !pick.meet) return;
+      Object.keys(heats).forEach(function (id) {
+        var h = heats[id]; if (h.status !== "live") return;
+        var cm = T.heatColors(h), need = Object.keys(cm).some(function (sid) { return cm[sid] && (h.s[sid] || {}).c !== cm[sid]; });
+        if (!need) return;
+        var key = "c|" + id + "|" + JSON.stringify(cm); if (fixKeys[key]) return; fixKeys[key] = 1;
+        F.setColors(pick.meet, id, cm).catch(function () {});
+      });
+    }
     function autoAdvance() { // a finished heat's scores changed: swap who moved up into rounds that have not started (Judge 1's phone does this)
       if (!isHead() || !heats || !pick.meet) return;
       var mt = meetById(pick.meet); if (mt && mt.status === "closed") return;
@@ -526,9 +536,34 @@
         if (heat.status === "live" && s.rank === 1 && s.lead != null && heat.surfers.length > 1) who.appendChild(el("small", "note-lead", "Leads by " + score(s.lead)));
         if (heat.status === "live" && s.needed != null) who.appendChild(el("small", "note-need", "Needs " + score(s.needed)));
       }
-      top.appendChild(rk); top.appendChild(who);
+      top.appendChild(rk);
+      if (s.color) { // jersey colour: Judge 1 can change it (a swap if someone else has it)
+        var ci = T.colorInfo(s.color), cc = el(isHead() && !ro ? "button" : "span", "cchip"); cc.type = "button"; cc.disabled = busy;
+        var sw = el("i", "cdot"); sw.style.background = ci.hex; cc.appendChild(sw); cc.appendChild(el("span", null, ci.name));
+        cc.title = isHead() ? "Tap to change this surfer's jersey colour" : ci.name + " jersey";
+        if (isHead() && !ro) cc.addEventListener("click", function () { colorPick = colorPick === s.id ? "" : s.id; renderHeat(); });
+        top.appendChild(cc);
+      }
+      top.appendChild(who);
       top.appendChild(el("strong", "tot", s.official ? score(s.total) : "—"));
       c.appendChild(top);
+      if (isHead() && colorPick === s.id && s.color) {
+        var pk = el("div", "cpick"); pk.setAttribute("role", "group"); pk.setAttribute("aria-label", "Jersey colour for " + s.name);
+        T.COLORS.forEach(function (x) {
+          var holder = heat.surfers.filter(function (o) { return o.color === x[0] && o.id !== s.id; })[0];
+          var cb = el("button", "cswatch" + (x[0] === s.color ? " on" : "")); cb.type = "button"; cb.style.background = x[2];
+          cb.setAttribute("aria-label", x[1] + (holder ? ", swaps with " + holder.name : "")); cb.title = x[1] + (holder ? " (swaps with " + holder.name + ")" : "");
+          cb.appendChild(el("span", "cwl", x[1]));
+          cb.addEventListener("click", function () {
+            colorPick = ""; if (x[0] === s.color) return renderHeat();
+            var cm = T.recolor(heats[pick.heat], s.id, x[0]);
+            advMsg = s.name + " is " + x[1] + (holder ? ", " + holder.name + " is " + (T.colorInfo(cm[holder.id]) || {}).name : "") + ".";
+            track(F.setColors(pick.meet, pick.heat, cm));
+          });
+          pk.appendChild(cb);
+        });
+        c.appendChild(pk);
+      }
 
       var best = bestIdx(s.waves), chips = el("div", "jchips");
       var nShow = Math.max(s.waves.length, seat ? (s.pres || []).length : 0);
