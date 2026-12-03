@@ -124,10 +124,11 @@
     var v = T.heatView(cur.id, cur.h, min, 0), i = same.indexOf(cur);
     var top = v.surfers.filter(function (x) { return x.scored || v.surfers.length <= 2; }).slice(0, 2), keep = {};
     top.forEach(function (x) { keep[norm(x.name)] = 1; });
+    var roster = {}; Object.keys(cur.h.s || {}).forEach(function (sid) { roster[norm((cur.h.s[sid] || {}).n)] = 1; });
     var present = {}, stale = [], add = [], blocked = {};
     targets.forEach(function (t) { Object.keys(t.h.s || {}).forEach(function (sid) {
-      var e = t.h.s[sid], k = norm(e.n); present[k] = 1;
-      if (e.f === doneId && !keep[k]) { if (started(t)) blocked[t.h.name] = 1; else stale.push({ heatId: t.id, sid: sid, name: e.n, heatName: t.h.name }); }
+      var e = t.h.s[sid], k = norm(e.n); present[k] = 1; // stale = came from this heat (marked, or a rider of this heat) but is no longer in its top 2
+      if ((e.f === doneId || roster[k]) && !keep[k]) { if (started(t)) blocked[t.h.name] = 1; else stale.push({ heatId: t.id, sid: sid, name: e.n, heatName: t.h.name }); }
     }); });
     top.forEach(function (x, p) {
       if (present[norm(x.name)]) return;
@@ -253,7 +254,7 @@
   F.fixAdvance = ready(function (meetId, removes, adds) { // swap the riders moved up from a heat whose scores changed (one write per heat)
     var by = {}, t = Date.now();
     removes.forEach(function (x) { (by[x.heatId] = by[x.heatId] || {})["s." + x.sid] = S.deleteField(); });
-    adds.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s." + T.newId()] = { n: w.name, o: t + i, f: w.from }; });
+    adds.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s.adv_" + w.from + "_" + String(w.name).toLowerCase().replace(/[^a-z0-9]/g, "")] = { n: w.name, o: t + i, f: w.from }; }); // fixed id: two devices doing this at once make one rider, not two
     return Promise.all(Object.keys(by).map(function (id) { return S.updateDoc(ref("meets", meetId, "heats", id), by[id]); }));
   });
   F.renameSurfer = ready(function (meetId, heatId, sid, name) {

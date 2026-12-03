@@ -270,7 +270,7 @@
       curMeet = pick.meet; heats = null; if (stopHeats) stopHeats(); stopHeats = null;
       if (!pick.meet) return;
       var mine = pick.meet;
-      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) { heats = map; autoFollow(); } if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
+      stopHeats = F.listenHeats(mine, function (map, hasPending, err) { if (mine !== curMeet) return; if (map) { heats = map; autoFollow(); autoAdvance(); } if (err) { note = "Connection problem. Scores show again once it is back."; noteBad = true; } refresh(); });
     }
     function autoFollow() { // judges 2 to 4 land on the live heat by themselves, once each time a heat goes live
       if (isHead() || !heats || !pick.meet) return;
@@ -428,6 +428,20 @@
       editing = null; focusId = focus || "";
       track(F.setScores(pick.meet, pick.heat, seat, s.id, arr));
       if (solo) track(F.setOverride(pick.meet, pick.heat, s.id, arr.slice())); // solo: this one score is the official one
+    }
+    var fixKeys = {};
+    function autoAdvance() { // a finished heat's scores changed: swap who moved up into rounds that have not started (Judge 1's phone does this)
+      if (!isHead() || !heats || !pick.meet) return;
+      var mt = meetById(pick.meet); if (mt && mt.status === "closed") return;
+      Object.keys(heats).forEach(function (id) {
+        var h = heats[id]; if (h.status !== "complete" && h.status !== "closed") return;
+        var fx = T.advanceFix(heats, (mt && mt.min) || T.MIN_JUDGES, h.division || "", id);
+        if (!fx || (!fx.remove.length && !fx.add.length)) return;
+        var key = id + "|" + fx.remove.map(function (x) { return x.heatId + x.sid; }).join(",") + "|" + fx.add.map(function (x) { return x.heatId + x.name; }).join(",");
+        if (fixKeys[key]) return; fixKeys[key] = 1;
+        advMsg = "Next round updated" + (fx.add.length ? ": " + fx.add.map(function (x) { return x.name + " added to " + x.heatName; }).join(", ") : "") + (fx.remove.length ? (fx.add.length ? ", " : ": ") + fx.remove.map(function (x) { return x.name + " removed from " + x.heatName; }).join(", ") : "") + ".";
+        track(F.fixAdvance(pick.meet, fx.remove, fx.add));
+      });
     }
     function setAllJudges(s, i, n) {
       var cur = ((heats[pick.heat].ov || {})[s.id] || []).slice(); while (cur.length < 15) cur.push(null);
@@ -596,16 +610,9 @@
       var ban = el("div", "jbanner " + kind, banText); ban.setAttribute("role", "status"); box.appendChild(ban);
       if (isHead() && kind === "over" && heats) { // scores of a finished heat were changed: offer to fix who moved up
         var mt2 = meetById(pick.meet), fx = T.advanceFix(heats, (mt2 && mt2.min) || T.MIN_JUDGES, heat.division || "", pick.heat);
-        if (fx) {
+        if (fx && fx.blocked.length) { // the next heat already started, so it was left alone
           var fb = el("div", "jfix"); fb.setAttribute("role", "status");
-          var parts = ["The top 2 are now " + fx.top.join(" and ") + "."];
-          if (fx.remove.length) parts.push("Remove " + fx.remove.map(function (x) { return x.name + " (" + x.heatName + ")"; }).join(", ") + ".");
-          if (fx.add.length) parts.push("Add " + fx.add.map(function (x) { return x.name + " (" + x.heatName + ")"; }).join(", ") + ".");
-          if (fx.blocked.length) parts.push(fx.blocked.join(", ") + " has already started, so change it in Admin.");
-          fb.appendChild(el("strong", null, "This changes who moves up. ")); fb.appendChild(document.createTextNode(parts.join(" ")));
-          if (fx.remove.length || fx.add.length) fb.appendChild(btn("Update next round", "", function () {
-            advMsg = "Next round updated."; track(F.fixAdvance(pick.meet, fx.remove, fx.add));
-          }));
+          fb.appendChild(el("strong", null, "This changes who moves up. ")); fb.appendChild(document.createTextNode("The top 2 are now " + fx.top.join(" and ") + ", but " + fx.blocked.join(", ") + " has already started, so it was not changed. Fix it in Admin if needed."));
           box.appendChild(fb);
         }
       }
