@@ -5,7 +5,6 @@
   /* ---------- the few things to edit ---------- */
   var CONFIG = {
     // The Web app URL from Google Apps Script (see Code.gs for the steps).
-    endpoint: "https://script.google.com/macros/s/AKfycbzAkq5uPup8Z5TqHWFrdz2KxmgqjgiqG7H-D3yvrS87X45WgkcLJEKRJbgx2DNTbzud/exec",
     divisions: ["U14 Girls", "U14 Boys", "U18 Girls", "U18 Boys", "Open Women", "Open Men", "Masters Women", "Masters Men"],
     // Shown until the Google Sheet answers, and if it can't be reached. After setup, the sheet is the source of truth.
     meet: { title: "December meet", date: "", time: "9:00 am", beach: "Beach to be announced", note: "The beach is posted on Instagram at first light on meet day.", signupOpen: true },
@@ -28,7 +27,6 @@
     var d = new Date(iso + "T12:00:00");
     return isNaN(d) ? iso : d.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
   }
-  function endpointReady() { return /^https:\/\/script\.google\.com\//.test(CONFIG.endpoint); }
   function score(n) { return typeof n === "number" && isFinite(n) ? n.toFixed(2) : "—"; }
 
   var meet = Object.assign({}, CONFIG.meet);
@@ -63,13 +61,6 @@
   if ($("evTitle")) { var cached = lsGet("site"); if (cached) { applySite(cached); siteReady = true; } }
 
   /* ---------- helpers shared by Live and Results ---------- */
-  function getJSON(query) {
-    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 12000);
-    return fetch(CONFIG.endpoint + (query ? "?" + query : ""), { signal: ctl.signal })
-      .then(function (r) { return r.json(); })
-      .then(function (d) { clearTimeout(t); if (!d || !d.ok) throw new Error((d && d.error) || "bad"); return d; })
-      .catch(function (e) { clearTimeout(t); throw e; });
-  }
   // The last answer is kept for this browser tab, so a page can show something the moment it opens while the fresh data loads.
   function memGet(k) { try { return JSON.parse(sessionStorage.getItem("tbc:" + k) || "null"); } catch (e) { return null; } }
   function memSet(k, v) { try { sessionStorage.setItem("tbc:" + k, JSON.stringify(v)); } catch (e) {} }
@@ -255,5 +246,5 @@
     });
   }
   window.TBC_UI = { el: el, $: $, tabRow: tabRow, heatList: heatList, badge: badge, loadingBox: loadingBox, showLoading: showLoading, showMessage: showMessage,
-    fmtDate: fmtDate, shortDate: shortDate, score: score, memGet: memGet, memSet: memSet, getJSON: getJSON, CONFIG: CONFIG, endpointReady: endpointReady };
+    fmtDate: fmtDate, shortDate: shortDate, score: score, memGet: memGet, memSet: memSet, CONFIG: CONFIG };
 })();

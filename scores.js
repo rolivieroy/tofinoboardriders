@@ -12,24 +12,20 @@
   /* ---------- Results: meet > division > heat ---------- */
   if ($("resultsList")) (function () {
     var host = $("resultsList"), st = { meet: "", div: "", heat: "" }, open = {};
-    var fbMeets = null, legacy = [], meets = [], stops = {};
+    var fbMeets = null, meets = [], stops = {};
     if (!T.configured) return showMessage(host, "Results are not connected yet.");
     showLoading(host, "Loading results…");
 
     function merge() {
       var have = {}, out = [];
       (fbMeets || []).forEach(function (m) { have[m.date] = true; out.push(m._v = Object.assign(m._v || {}, { key: m.id, id: m.id, dateISO: m.date, title: m.title || "Club meet", beach: m.beach || "", status: m.status })); });
-      legacy.forEach(function (m) { if (!have[m.dateISO]) out.push(m); });
       out.sort(byDate); meets = out;
     }
     // Opening a meet loads it: a closed meet is one saved document, an open one is followed live.
     function load(m) {
       if (m.divisions || m.loading || m.failed) return;
       m.loading = true;
-      if (m.legacy) {
-        U.getJSON("view=resultsmeet&date=" + m.dateISO).then(function (d) { m.divisions = d.meet.divisions; m.loading = false; redraw(m); })
-          .catch(function () { m.loading = false; m.failed = true; redraw(m); });
-      } else if (m.status === "closed") {
+      if (m.status === "closed") {
         F.getSnap(m.id).then(function (s) { if (!s) throw new Error("none"); m.divisions = s.divisions; m.loading = false; redraw(m); })
           .catch(function () { m.loading = false; m.failed = true; redraw(m); });
       } else {

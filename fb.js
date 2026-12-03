@@ -26,8 +26,7 @@
       for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
       var waves = [], j = [], avg = [], n = [], pres = [], anyJ = false;
       for (var k = 0; k < WAVES; k++) {
-        var vals = [], cnt = 0, sum = 0, row = [];
-        var who = [];
+        var cnt = 0, sum = 0, row = [], who = [];
         for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; who.push(q + 1); } }
         pres.push(who);
         var o = ov[k], official = null;
