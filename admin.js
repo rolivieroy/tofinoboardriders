@@ -87,8 +87,7 @@
       ["Check who signed up (Sign-ups tab).",
        "Add anyone who shows up at the beach, then create the heats (Sign-ups tab).",
        "Look over the heat board. Fix names or move riders if needed (Meets tab).",
-       "Print the score sheets as a paper backup (on the heat board).",
-       "Hand out the phones. Each judge opens the Judges page and logs in. Judge 1 first.",
+       "Each judge opens the Judges page on their own phone and logs in. Judge 1 first.",
        "During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.",
        "When everything is done, close the meet to publish the results (Meets tab)."
       ].forEach(function (t) { ol.appendChild(el("li", null, t)); });
@@ -120,7 +119,7 @@
     }
     var heatSize = 6; try { heatSize = Math.min(8, Math.max(3, parseInt(localStorage.getItem("tbc:heatsize"), 10) || 6)); } catch (e) {}
     function setHeatSize(n) { heatSize = n; try { localStorage.setItem("tbc:heatsize", String(n)); } catch (e) {} }
-    var planFmt = {}, planOpen = false, planTarget = "", planSeed = 0, planHeats = null, walkinOpen = false, snote = "", sbad = false;
+    var planFmt = {}, planOpen = false, planTarget = "", planSeed = Math.floor(Math.random() * 1e9) + 1, planHeats = null, walkinOpen = false, snote = "", sbad = false;
     function allDivisions(list) {
       var names = T.DIVISIONS.slice(); (list || []).forEach(function (s) { if (s.division && names.indexOf(s.division) < 0) names.push(s.division); }); return names;
     }
@@ -280,7 +279,7 @@
       [3, 4, 5, 6, 7, 8].forEach(function (n) { var o = el("option", null, "Automatic: " + n + " riders per heat"); o.value = String(n); ss.appendChild(o); }); ss.value = String(heatSize);
       ss.addEventListener("change", function () { setHeatSize(parseInt(ss.value, 10)); draw(); });
       ctl.appendChild(ts); ctl.appendChild(ss);
-      ctl.appendChild(btn(planSeed ? "Sign-up order" : "Shuffle riders", "ghost small", function () { planSeed = planSeed ? 0 : Math.floor(Math.random() * 1e9) + 1; draw(); }));
+      ctl.appendChild(btn("Shuffle again", "ghost small", function () { planSeed = Math.floor(Math.random() * 1e9) + 1; draw(); }));
       c.appendChild(ctl);
       if (planTarget !== "new" && planHeats === null) { var t0 = planTarget; planHeats = {}; once(t0).then(function (m) { if (planTarget === t0) { planHeats = m; draw(); } }).catch(function () {}); }
       var plan = buildPlan(list, heatSize, planSeed, existing, planFmt), warn = [], rebuild = false;
