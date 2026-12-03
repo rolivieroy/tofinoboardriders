@@ -318,10 +318,6 @@ button.padsend { width: 100%; min-height: 56px; font-size: 1.15rem; margin: 10px
 .padkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 button.padkey { min-height: 58px; font-size: 1.5rem; border-radius: 12px; padding: 0; }
 button.padkey.back { font-size: 1.3rem; }
-body.hc { font-size: 118%; }
-body.hc .panel, body.hc .jcard { border-color: #fff; }
-body.hc button { border-width: 2px; }
-body.hc .jbanner.wait { background: #1f2a31; border: 2px solid #fff; }
 @media print { .jbar, .jconnrow { display: none; } }
 
 /* ---------- admin guide + printing ---------- */

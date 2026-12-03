@@ -91,12 +91,12 @@ service cloud.firestore {
         // Judge 1 can delete a heat that is empty and not started; the organizer can delete any heat
         allow delete: if isOrganizer() || (isJudge() && seat() <= 1 && meetOpen() && resource.data.status == '' && resource.data.s.size() == 0);
         allow update: if isJudge() && (
-          // names of surfers: Judge 1 or the organizer, while the heat is not closed
-          (seat() <= 1 && changed().hasOnly(['s']) && resource.data.status != 'closed') ||
+          // names of surfers: Judge 1 or the organizer
+          (seat() <= 1 && changed().hasOnly(['s'])) ||
           // a judge's own scores
-          (seat() >= 1 && changed().hasOnly(['j' + string(seat())]) && resource.data.status != 'closed') ||
+          (seat() >= 1 && changed().hasOnly(['j' + string(seat())])) ||
           // the head judge or organizer: official wave scores, heat status
-          (seat() <= 1 && changed().hasOnly(['ov']) && resource.data.status != 'closed') ||
+          (seat() <= 1 && changed().hasOnly(['ov'])) ||
           (seat() <= 1 && changed().hasOnly(['status'])) ||
           // organizer only: heat and division names, order
           (isOrganizer() && changed().hasOnly(['name', 'division', 'di', 'hi'])));
