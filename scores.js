@@ -194,11 +194,12 @@
     }
     window.addEventListener("beforeunload", function (e) { if (pending > 0) { e.preventDefault(); e.returnValue = ""; } });
     /* -- which judges are here (Judge 1 only sees this) -- */
-    function judgesHere() { var now = Date.now(), here = {}; for (var q = 2; q <= 4; q++) here[q] = !!(presMap[q] && now - presMap[q] < 150000); return here; }
+    function judgesHere() { var now = Date.now(), here = {}; for (var q = 1; q <= 4; q++) here[q] = q === seat || !!(presMap[q] && now - presMap[q] < 150000); return here; }
     function updatePres() {
       var el0 = $("jPres"); if (!el0) return;
-      var here = judgesHere(), miss = [2, 3, 4].filter(function (q) { return !here[q]; });
-      el0.textContent = miss.length ? (miss.length === 3 ? "No other judges are connected yet" : "Not connected: judge" + (miss.length > 1 ? "s " : " ") + miss.join(", ")) : "All 4 judges connected";
+      var here = judgesHere(), miss = [1, 2, 3, 4].filter(function (q) { return !here[q]; }), on = [1, 2, 3, 4].filter(function (q) { return here[q] && q !== seat; });
+      var lst = function (a) { return "judge" + (a.length > 1 ? "s " : " ") + a.join(", "); };
+      el0.textContent = miss.length ? "Connected: you (judge " + seat + ")" + (on.length ? ", " + lst(on) : "") + ". Not connected: " + lst(miss) + "." : "All 4 judges connected";
       el0.className = "jpres" + (miss.length ? " warn" : " ok");
     }
     function startPresence() {
@@ -206,7 +207,7 @@
       if (!seat || solo) return;
       var beat = function () { if (typeof document === "undefined" || !document.hidden) F.heartbeat(seat).catch(function () {}); };
       beat(); beatTimer = setInterval(beat, 45000);
-      if (isHead()) { stopPres = F.listenPresence(function (o) { if (o) { presMap = {}; Object.keys(o).forEach(function (k) { presMap[k] = o[k]; }); updatePres(); } }); presTimer = setInterval(updatePres, 20000); }
+      stopPres = F.listenPresence(function (o) { if (o) { presMap = {}; Object.keys(o).forEach(function (k) { presMap[k] = o[k]; }); updatePres(); } }); presTimer = setInterval(updatePres, 20000);
     }
     function stopPresence() { clearInterval(beatTimer); clearInterval(presTimer); if (stopPres) stopPres(); stopPres = null; presMap = {}; }
     window.addEventListener("online", updateConn); window.addEventListener("offline", updateConn);
@@ -298,7 +299,7 @@
       var out = el("button", "ghost small", "Log out"); out.type = "button"; out.addEventListener("click", logout);
       var conn = el("span", "jconn ok", "Connected"); conn.id = "jConn";
       if (isHead()) acts.appendChild(nb); acts.appendChild(out); bar.appendChild(who); bar.appendChild(acts); host.appendChild(bar);
-      var cl = el("div", "jconnrow"); if (isHead() && !solo) { var pr = el("span", "jpres", ""); pr.id = "jPres"; cl.appendChild(pr); } cl.appendChild(conn); host.appendChild(cl); updateConn(); updatePres();
+      var cl = el("div", "jconnrow"); if (seat >= 1 && !solo) { var pr = el("span", "jpres", ""); pr.id = "jPres"; cl.appendChild(pr); } cl.appendChild(conn); host.appendChild(cl); updateConn(); updatePres();
       if (solo) host.appendChild(el("div", "jtest", "TEST MODE (Solo). This is not a real meet. Delete test meets in Admin when you are done."));
       if (form) return drawForm();
       var tipKey = isHead() ? "tbc:tiph" : "tbc:tipj";
