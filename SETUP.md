@@ -74,5 +74,11 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 ## Changing a score after the heat is over
 If Judge 1 (or another judge) changes a score in a finished heat and that changes who is in the top 2, Judge 1's phone updates the next round by itself: the rider who is no longer in the top 2 is removed and the new one is added, as long as that next heat has not started. If it has started, a yellow notice says so and nothing is changed (fix it in Admin). This happens while Judge 1's page is open, so keep Judge 1's phone on the Judges page.
 
+## Setting a finished heat back to Live or Waiting
+The riders who moved up from it are taken out of the next round, as long as that next heat has not started (if it has, nobody is removed there and Judge 1 is told). Setting it to Heat is over again moves the current top 2 up. Riders you placed directly in a later round are not touched.
+
 ## Scores changed after a wave was counted
 "Count the N scores in" now keeps following the judges: if a judge changes a score later, or the missing judge scores, the wave updates. A number Judge 1 typed with "Use my score as the final score" stays fixed on purpose; the wave says "final set by Judge 1", and tapping it shows **Use the judges' average again**.
+
+## Adding a Round of 16 heat on the day
+On the Judges page (Judge 1 or Solo), **+ Round of 16 heat** shows a list of Round of 16 Heat 1 to 16 that are not in the division yet. There is no free-text heat name any more. These heats sort before the quarter-finals, and their top 2 move up like any other round. Heats made by Create heats keep the name "Round 1 Heat n".

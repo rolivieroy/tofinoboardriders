@@ -83,7 +83,7 @@
   // Returns null when nothing should move yet, else { writes: [{ heatId, name }], to: [heat names], skipped: [heat names] }.
   T.advancePlan = function (map, min, division, doneId, doneStatus) {
     var norm = function (x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
-    var rd = function (n) { n = String(n || "").toLowerCase(); return /round 1/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
+    var rd = function (n) { n = String(n || "").toLowerCase(); return /round (1|of)/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
     var hs = Object.keys(map).filter(function (k) { return (map[k].division || "") === division; }).map(function (k) {
       return { id: k, h: map[k], r: rd(map[k].name), hi: map[k].hi || 0, status: k === doneId ? doneStatus : (map[k].status || ""), n: Object.keys(map[k].s || {}).length };
     }).filter(function (x) { return x.r >= 0; }).sort(function (a, b) { return a.hi - b.hi; });
@@ -112,7 +112,7 @@
   // Returns null when nothing differs. Riders moved up before this feature existed carry no marker and are never removed.
   T.advanceFix = function (map, min, division, doneId) {
     var norm = function (x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
-    var rd = function (n) { n = String(n || "").toLowerCase(); return /round 1/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
+    var rd = function (n) { n = String(n || "").toLowerCase(); return /round (1|of)/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
     var hs = Object.keys(map).filter(function (k) { return (map[k].division || "") === division; }).map(function (k) {
       return { id: k, h: map[k], r: rd(map[k].name), hi: map[k].hi || 0, status: map[k].status || "" };
     }).filter(function (x) { return x.r >= 0; }).sort(function (a, b) { return a.hi - b.hi; });
@@ -137,6 +137,26 @@
     });
     if (!stale.length && !add.length && !Object.keys(blocked).length) return null;
     return { top: top.map(function (x) { return x.name; }), remove: stale, add: add, blocked: Object.keys(blocked) };
+  };
+  // A finished heat goes back to Live/Waiting: who moved up from it should leave the next round (unless that heat already started).
+  T.retractPlan = function (map, division, doneId) {
+    var norm = function (x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+    var rd = function (n) { n = String(n || "").toLowerCase(); return /round (1|of)/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
+    var hs = Object.keys(map).filter(function (k) { return (map[k].division || "") === division; }).map(function (k) {
+      return { id: k, h: map[k], r: rd(map[k].name), status: map[k].status || "" };
+    }).filter(function (x) { return x.r >= 0; });
+    var cur = hs.filter(function (x) { return x.id === doneId; })[0];
+    if (!cur || cur.r >= 3) return { remove: [], blocked: [] };
+    var nr = 9; hs.forEach(function (x) { if (x.r > cur.r && x.r < nr) nr = x.r; });
+    var targets = hs.filter(function (x) { return x.r === nr; });
+    var started = function (x) { return !!x.status || ["j1", "j2", "j3", "j4", "ov"].some(function (k) { return x.h[k] && Object.keys(x.h[k]).length; }); };
+    var roster = {}; Object.keys(cur.h.s || {}).forEach(function (sid) { roster[norm((cur.h.s[sid] || {}).n)] = 1; });
+    var remove = [], blocked = {};
+    targets.forEach(function (t) { Object.keys(t.h.s || {}).forEach(function (sid) {
+      var e = t.h.s[sid]; if (!(e.f === doneId || roster[norm(e.n)])) return;
+      if (started(t)) blocked[t.h.name] = 1; else remove.push({ heatId: t.id, sid: sid, name: e.n, heatName: t.h.name });
+    }); });
+    return { remove: remove, blocked: Object.keys(blocked) };
   };
   // The heat as the public pages show it (a closed heat counts as finished). Heats nobody has started are hidden (null).
   T.publicHeat = function (v) {

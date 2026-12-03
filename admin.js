@@ -486,9 +486,8 @@
         run("Emptying…", Promise.all(ridersAll.map(function (x) { return F.removeSurfer(m.id, x.heat, x.sid); })), function () { mnote = "Took " + ridersAll.length + " riders out of the heats. Riders who have scores were left in."; });
       }));
       redo.appendChild(small("Print heat list", "ghost small", function () { printSheets("list"); }));
-      redo.appendChild(small("Print score sheets", "ghost small", function () { printSheets("scores"); }));
       box.appendChild(redo);
-      function printSheets(kind) { // paper backup: heat list, or one score sheet per heat for the judges
+      function printSheets(kind) { // paper backup: the heat list
         var pa = $("printArea"); if (pa) pa.remove(); pa = el("div"); pa.id = "printArea"; document.body.appendChild(pa);
         var head = [m.title, U.fmtDate(m.date), m.beach].filter(Boolean).join(" · ");
         if (kind === "list") {
@@ -498,16 +497,6 @@
             pa.appendChild(el("h2", null, d.name));
             hs.forEach(function (h) { pa.appendChild(el("h3", null, h.name)); var ol = el("ol"); h.riders.forEach(function (r) { ol.appendChild(el("li", null, r.name)); }); pa.appendChild(ol); });
           });
-        } else {
-          var any = false;
-          divs.forEach(function (d) { d.heats.forEach(function (h) {
-            if (!h.n) return; any = true;
-            var sec = el("section", "pr-sheet"); sec.appendChild(el("h1", null, d.name + " · " + h.name)); sec.appendChild(el("p", null, head + "     Judge: ______________"));
-            var tb = el("table"), tr = el("tr"); ["Surfer", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "Best 2", "Place"].forEach(function (c) { tr.appendChild(el("th", null, c)); }); tb.appendChild(tr);
-            h.riders.forEach(function (r) { var row = el("tr"); row.appendChild(el("td", "pr-name", r.name)); for (var k = 0; k < 10; k++) row.appendChild(el("td", null, "")); tb.appendChild(row); });
-            sec.appendChild(tb); pa.appendChild(sec);
-          }); });
-          if (!any) pa.appendChild(el("p", null, "There are no riders in the heats yet."));
         }
         printOut(pa);
       }

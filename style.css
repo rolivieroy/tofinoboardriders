@@ -335,7 +335,6 @@ button.padkey.back { font-size: 1.3rem; }
   #printArea table { width: 100%; border-collapse: collapse; margin-top: 10pt; }
   #printArea th, #printArea td { border: 1px solid #000; padding: 10pt 4pt; text-align: center; font-size: 11pt; }
   #printArea td.pr-name { text-align: left; width: 26%; font-weight: 600; }
-  #printArea .pr-sheet { page-break-after: always; }
 }
 
 .how > summary { cursor: pointer; font-weight: 600; } .howlist { margin: 8px 0 0 1.2em; padding: 0; line-height: 1.6; }
@@ -348,3 +347,4 @@ span.jchip:not(.best) { border-color: transparent; background: transparent; padd
 @media (max-width: 560px) { .jclose { margin-left: 0; } }
 .jfix { border: 2px solid #e4b23a; border-radius: 10px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; line-height: 1.4; }
 .foot-copy { font-size: 0.8rem; opacity: 0.75; margin: 0.5rem 0 0; }
+.jselect { min-height: 44px; font: inherit; padding: 0 10px; border-radius: 8px; max-width: 100%; }

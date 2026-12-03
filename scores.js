@@ -362,7 +362,8 @@
         } else {
           if (d.heats.some(function (x) { return x.heat.toLowerCase() === low; })) { addErr = "This division already has a heat with that name."; return false; }
           var std = -1; T.HEATS.forEach(function (h, k) { if (h.toLowerCase() === low) std = k; });
-          track(F.addHeat(pick.meet, d.name, d.di, v, std >= 0 ? std : d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1));
+          var r16 = /^round of 16 heat (\d+)$/.exec(low); if (r16) std = Number(r16[1]) - 100; // Round of 16 heats come before the quarter-finals
+          track(F.addHeat(pick.meet, d.name, d.di, v, std !== -1 ? std : d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1));
         }
         return true;
       }
@@ -370,8 +371,20 @@
       if (adding !== kind) { // the missing standard heats are always one tap away
         var row = el("div", "jrow");
         missing.forEach(function (h) { var hb = el("button", "ghost small", "+ " + h); hb.type = "button"; hb.addEventListener("click", function () { save(h); draw(); }); row.appendChild(hb); });
-        var b = el("button", "ghost small", kind === "heat" ? "+ Other heat" : label); b.type = "button"; b.addEventListener("click", function () { adding = kind; addErr = ""; draw(); }); row.appendChild(b);
+        var b = el("button", "ghost small", kind === "heat" ? "+ Round of 16 heat" : label); b.type = "button"; b.addEventListener("click", function () { adding = kind; addErr = ""; draw(); }); row.appendChild(b);
         wrap.appendChild(row); return wrap;
+      }
+      if (kind === "heat") { // other heats: only Round of 16 Heat 1 to 16, picked from a list
+        var rf = el("div", "jrow"), sel = el("select", "jselect"); sel.setAttribute("aria-label", "Round of 16 heat");
+        var left = []; for (var q = 1; q <= 16; q++) { var nm = "Round of 16 Heat " + q; if (!d.heats.some(function (x) { return x.heat.toLowerCase() === nm.toLowerCase(); })) left.push(nm); }
+        left.forEach(function (nm) { var o = el("option", null, nm); o.value = nm; sel.appendChild(o); });
+        var ad = el("button", null, "Add"), cx = el("button", "ghost", "Cancel"); ad.type = "button"; cx.type = "button";
+        if (!left.length) { rf.appendChild(el("small", null, "All 16 Round of 16 heats are already here.")); ad.disabled = true; } else rf.appendChild(sel);
+        ad.addEventListener("click", function () { if (save(sel.value)) adding = null; draw(); });
+        cx.addEventListener("click", function () { adding = null; draw(); });
+        rf.appendChild(ad); rf.appendChild(cx); wrap.appendChild(rf);
+        if (addErr) wrap.appendChild(el("p", "err", addErr));
+        return wrap;
       }
       var f = el("form", "jrow"); f.noValidate = true;
       var i = el("input", "jinput"); i.type = "text"; i.autocomplete = "off"; i.setAttribute("aria-label", label); i.placeholder = kind === "heat" ? "Or type another heat name" : "Division name";
@@ -454,7 +467,13 @@
       var h = pick.heat, m = pick.meet;
       advMsg = "";
       if (x === "live" && isHead() && !solo) { var gone = [2, 3, 4].filter(function (q) { return !judgesHere()[q]; }); if (gone.length) advMsg = "Heads up: judge" + (gone.length > 1 ? "s " : " ") + gone.join(", ") + (gone.length > 1 ? " are" : " is") + " not connected."; }
+      var was = heats && heats[h] ? heats[h].status : "", back = (was === "complete" || was === "closed") && x !== "complete" && x !== "closed";
+      var rp = back ? T.retractPlan(heats, heats[h].division || "", h) : null;
       track(F.setStatus(m, h, x).then(function () { return F.setLive(m, anyLive(h, x)); }).then(function () {
+        if (rp && (rp.remove.length || rp.blocked.length)) {
+          advMsg = (rp.remove.length ? "Took " + rp.remove.map(function (y) { return y.name; }).join(", ") + " out of " + rp.remove.map(function (y) { return y.heatName; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(", ") + "." : "") + (rp.blocked.length ? " " + rp.blocked.join(", ") + " has already started, so nobody was removed there." : "");
+          if (rp.remove.length) return F.fixAdvance(m, rp.remove, []);
+        }
         var mt = meetById(m), plan = heats && heats[h] ? T.advancePlan(heats, (mt && mt.min) || T.MIN_JUDGES, heats[h].division || "", h, x) : null;
         if (!plan) return;
         return (plan.writes.length ? F.advance(m, plan.writes) : Promise.resolve()).then(function () {
