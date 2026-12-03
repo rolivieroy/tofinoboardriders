@@ -81,18 +81,17 @@
     host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
     var TAB_HINTS = { signups: "Sign-ups: who is coming. Add, move or remove riders here, then tap Create heats.", meets: "Meets: the heats and divisions of each meet. Close a meet when it is over to publish its results.",
       news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page.", old: "Old results: add the past meets that were scored on paper." };
-    function drawGuide() { // a plain checklist for the day of a meet
+    function drawGuide() { // a plain checklist for the day of a meet (text only, nothing to tap)
       guide.textContent = ""; guide.appendChild(el("summary", null, "Day-of checklist"));
       var ol = el("ol", "adm-steps");
-      function step(text, label, fn) { var li = el("li"); li.appendChild(el("span", null, text + " ")); if (label) li.appendChild(small(label, "ghost small", fn)); ol.appendChild(li); }
-      step("Check who signed up.", "Open Sign-ups", function () { tab = "signups"; planOpen = false; draw(); window.scrollTo(0, 0); });
-      step("Add anyone who shows up at the beach, then create the heats.", "Create heats", function () { tab = "signups"; planOpen = true; walkinOpen = false; planHeats = null; draw(); window.scrollTo(0, 0); });
-      step("Look over the heat board. Fix names or move riders if needed.", "Open Meets", function () { tab = "meets"; draw(); window.scrollTo(0, 0); });
-      step("Print the score sheets as a paper backup (on the heat board).");
-      var li4 = el("li"); li4.appendChild(el("span", null, "Hand out the phones. Each judge opens the Judges page and logs in. Judge 1 first. "));
-      var lk = el("a", "btnlink", "Judges page"); lk.href = "judge.html"; li4.appendChild(lk); ol.appendChild(li4);
-      step("During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.");
-      step("When everything is done, close the meet to publish the results.", "Open Meets", function () { tab = "meets"; draw(); window.scrollTo(0, 0); });
+      ["Check who signed up (Sign-ups tab).",
+       "Add anyone who shows up at the beach, then create the heats (Sign-ups tab).",
+       "Look over the heat board. Fix names or move riders if needed (Meets tab).",
+       "Print the score sheets as a paper backup (on the heat board).",
+       "Hand out the phones. Each judge opens the Judges page and logs in. Judge 1 first.",
+       "During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.",
+       "When everything is done, close the meet to publish the results (Meets tab)."
+      ].forEach(function (t) { ol.appendChild(el("li", null, t)); });
       guide.appendChild(ol);
     }
     drawGuide();

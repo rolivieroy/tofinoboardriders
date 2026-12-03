@@ -340,3 +340,6 @@ button.padkey.back { font-size: 1.3rem; }
 
 .how > summary { cursor: pointer; font-weight: 600; } .howlist { margin: 8px 0 0 1.2em; padding: 0; line-height: 1.6; }
 .nownext p { margin: 2px 0; font-weight: 600; }
+
+/* a chip that cannot be tapped should not look like a button */
+span.jchip:not(.best) { border-color: transparent; background: transparent; padding-left: 0; }

@@ -555,7 +555,7 @@
       var closed = false, kind = heat.status === "live" ? "live" : (heat.status === "complete" || heat.status === "closed") ? "over" : "wait";
       var banText = kind === "live" ? "HEAT IS LIVE" : kind === "over" ? "HEAT IS OVER" : (isHead() ? "WAITING. Tap Heat is Live when the heat starts." : "WAITING for Judge 1 to start the heat");
       var ban = el("div", "jbanner " + kind, banText); ban.setAttribute("role", "status"); box.appendChild(ban);
-      if (seat) { var hp = el("details", "jhelp"); hp.appendChild(el("summary", null, "How scoring works")); hp.appendChild(el("p", null, "Type your own score for each wave. The best 2 waves count. A wave counts once " + heat.min + " of the 4 judges have scored it (the average of their scores). You only see your own scores until then.")); box.appendChild(hp); }
+      if (seat) { var hp = el("details", "jhelp"); hp.appendChild(el("summary", null, "How scoring works")); hp.appendChild(el("p", null, "Type your own score for each wave. The best 2 waves count. A wave counts once all " + heat.min + " judges have scored it (the average of their scores). You only see your own scores until then.")); box.appendChild(hp); }
       else box.appendChild(el("p", "hint", "You are scoring on your own: the scores you type are the official wave scores."));
       if (isHead() && !closed) {
         var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Heat status");
