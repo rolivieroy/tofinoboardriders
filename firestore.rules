@@ -68,6 +68,13 @@ service cloud.firestore {
       allow delete: if true;
     }
 
+    // which judges have their phone open: each judge writes only their own seat's heartbeat; judges can read them
+    match /presence/{id} {
+      allow read: if isJudge();
+      allow write: if isJudge() && seat() >= 1 && id == string(seat())
+        && request.resource.data.keys().hasOnly(['t']) && request.resource.data.t is int;
+    }
+
     match /meets/{meetId} {
       function meetOpen() { return getAfter(/databases/$(database)/documents/meets/$(meetId)).data.status != 'closed'; }
 

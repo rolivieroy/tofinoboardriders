@@ -1,4 +1,4 @@
-/* Tofino Boardriders Club: Admin page (organizer only): sign-ups, newsletter, sign-up page details, October and November results. */
+/* Tofino Boardriders Club: Admin page (organizer only): sign-ups, newsletter, sign-up page details. */
 (function () {
   "use strict";
   var U = window.TBC_UI, T = window.TBC;
@@ -6,24 +6,6 @@
   var el = U.el, $ = U.$, tabRow = U.tabRow, F = T.fb, host = $("adminApp");
   if (!T.configured) return U.showMessage(host, "The database is not connected yet.");
 
-  /* October and November: finishing order only (no wave scores were recorded for these two meets). */
-  function places(names) { return names.map(function (n, i) { return { name: n, rank: i + 1, total: 0, waves: [], best: [] }; }); }
-  function div(name, names) { return { name: name, heats: [{ heat: "Finals", status: "placings", surfers: places(names) }] }; }
-  var OLD = [
-    { title: "October", date: "2026-10-18", beach: "North Chesterman", divisions: [
-      div("U18 Girls", ["Snow", "Ella", "Savannah", "Jade", "Bryna"]),
-      div("U18 Boys", ["Shea", "Mica", "Dusty", "Eddie", "Jules"]),
-      div("Open Women", ["Jasmine", "Aqua", "Jade", "Ella", "Savannah", "Snow"]),
-      div("Open Men", ["Shea", "Harrison", "Kai", "Aaron", "Cole"]),
-      div("Masters Women", ["Joey", "Sarah", "Laura", "Carley"])] },
-    { title: "November", date: "2026-11-28", beach: "North Chesterman", divisions: [
-      div("U14 Girls", ["Millie", "Ella", "Roo"]),
-      div("U14 Boys", ["Rufus", "Smith", "Owen", "Theo"]),
-      div("U18 Boys", ["Clay", "Shea", "Mica", "Sloan"]),
-      div("Women 20-30", ["Ocea", "Jasmine", "Jade", "Mev"]),
-      div("Women 30+", ["Kat", "Joey", "Sarah", "Carly"]),
-      div("Open Men", ["Raph", "Kieren", "Aran", "Oli"])] }
-  ];
 
   function csv(rows) {
     return rows.map(function (r) {
@@ -72,20 +54,24 @@
   function app() {
     host.textContent = "";
     var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "";
-    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "";
+    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "", safe = false;
+    try { safe = localStorage.getItem("tbc:safe") === "1"; } catch (e) {}
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
     });
-    bar.appendChild(who); bar.appendChild(out); host.appendChild(bar);
+    var safeBtn = btn("", "ghost small", function () { safe = !safe; try { localStorage.setItem("tbc:safe", safe ? "1" : "0"); } catch (e) {} paintSafe(); draw(); });
+    function paintSafe() { safeBtn.textContent = "Safe mode: " + (safe ? "On" : "Off"); safeBtn.title = "On: delete buttons are switched off while a meet is running"; safeBtn.classList.toggle("on", safe); }
+    paintSafe();
+    bar.appendChild(who); bar.appendChild(safeBtn); bar.appendChild(out); host.appendChild(bar);
     var guide = el("details", "panel adm-guide"), tabs = el("div"), hint = el("p", "hint adm-tabhint"), view = el("div", "stack");
     host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
-    var TAB_HINTS = { signups: "1. Check the list below. 2. Tap Add rider for anyone who shows up at the beach. 3. Tap Create heats.", meets: "Meets: the heats and divisions of each meet. Close a meet when it is over to publish its results.",
-      news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page.", old: "Old results: add the past meets that were scored on paper." };
+    var TAB_HINTS = { signups: "1. Check the list below. 2. Tap Add rider for anyone who shows up at the beach. 3. Tap Create heats.", meets: "Meets: the heats and divisions of each meet. Do not move riders in a heat while it is live. Close a meet when it is over to publish its results.",
+      news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page." };
     function drawGuide() { // a plain checklist for the day of a meet (text only, nothing to tap)
       guide.textContent = ""; guide.appendChild(el("summary", null, "Day-of checklist"));
       var ol = el("ol", "adm-steps");
       ["Sign-ups tab: check the list, add anyone who shows up at the beach, then tap Create heats.",
-       "Meets tab: look over the heat board. Fix names or move riders if needed.",
+       "Meets tab: look over the heat board. Fix names or move riders before the meet starts (never in a heat that is live).",
        "Each judge opens the Judges page on their own phone and logs in. Judge 1 first.",
        "During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.",
        "When everything is done, close the meet (Meets tab) to publish the results."
@@ -95,10 +81,10 @@
     drawGuide();
     function drawTabs() {
       tabs.textContent = "";
-      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }, { id: "old", label: "Old results" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
+      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
     }
     function count() { return (signups || []).filter(function (s) { return s.meet === pickMeet; }).length; }
-    function draw() { drawTabs(); hint.textContent = TAB_HINTS[tab] || ""; view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite, old: drawOld })[tab](); }
+    function draw() { drawTabs(); hint.textContent = TAB_HINTS[tab] || ""; view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite })[tab](); }
 
     /* sign-ups, grouped by division so the organizer can build the heats */
     function meets() {
@@ -350,6 +336,34 @@
         .catch(function (e) { mnote = (e && e.text) || msg(e); mbad = true; })
         .then(function () { busy = false; draw(); });
     }
+    function printOut(pa) { // opens the print dialog for #printArea (Save as PDF there)
+      document.body.classList.add("printing");
+      var done = function () { document.body.classList.remove("printing"); if (pa.parentNode) pa.remove(); window.removeEventListener("afterprint", done); };
+      window.addEventListener("afterprint", done);
+      setTimeout(function () { try { window.print(); } catch (e) { done(); } }, 50);
+    }
+    function printResults(m) { // the finished meet's results, one table per division and heat
+      F.getSnap(m.id).then(function (sn) {
+        var divs = (sn && sn.divisions) || [], pa = $("printArea"); if (pa) pa.remove(); pa = el("div"); pa.id = "printArea"; document.body.appendChild(pa);
+        pa.appendChild(el("h1", null, m.title || "Club meet")); pa.appendChild(el("p", null, [U.fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
+        if (!divs.length) pa.appendChild(el("p", null, "No results were saved for this meet."));
+        divs.forEach(function (d) {
+          pa.appendChild(el("h2", null, d.name));
+          d.heats.forEach(function (h) {
+            pa.appendChild(el("h3", null, h.heat));
+            var tb = el("table", "pr-res"), tr = el("tr"), withScores = h.surfers.some(function (x) { return x.waves && x.waves.length; });
+            (withScores ? ["Place", "Surfer", "Waves", "Best 2 total"] : ["Place", "Surfer"]).forEach(function (c) { tr.appendChild(el("th", null, c)); }); tb.appendChild(tr);
+            h.surfers.forEach(function (x) {
+              var row = el("tr"); row.appendChild(el("td", null, String(x.rank || "–"))); row.appendChild(el("td", "pr-name", x.name));
+              if (withScores) { row.appendChild(el("td", null, (x.waves || []).map(function (w) { return Number(w).toFixed(2); }).join(", "))); row.appendChild(el("td", null, Number(x.total || 0).toFixed(2))); }
+              tb.appendChild(row);
+            });
+            pa.appendChild(tb);
+          });
+        });
+        printOut(pa);
+      }).catch(function (e) { fail(msg(e)); });
+    }
     function fail(text) { mnote = text; mbad = true; act = null; confirm = ""; draw(); }
     function once(id) { // the heats of a meet, read once
       return new Promise(function (res, rej) {
@@ -361,6 +375,7 @@
     function moreMenu(open, items) { var d = el("details", "adm-menu"); d.open = open; d.appendChild(el("summary", null, "More")); items.forEach(function (b) { d.appendChild(b); }); return d; }
     function small(label, cls, fn) { var b = btn(label, cls || "ghost small", fn); b.disabled = busy; return b; }
     function tap(label, key, fn) { // a button that needs a second tap
+      if (safe && /^(delall|emptyall|deldiv:|delheat:)/.test(key)) { var lk = btn(label + " (locked)", "ghost small danger", function () {}); lk.disabled = true; lk.title = "Safe mode is on"; return lk; }
       var on = confirm === key, b = btn(on ? "Tap again to confirm" : label, "ghost small danger", function () { if (!on) { confirm = key; act = null; return draw(); } confirm = ""; fn(); });
       b.disabled = busy; return b;
     }
@@ -410,14 +425,23 @@
           row.appendChild(tap("Close meet", "close:" + m.id, function () {
             run("Closing…", once(m.id).then(function (map) {
               var hs = Object.keys(map).map(function (k) { return map[k]; });
-              if (hs.some(function (h) { return h.status === "live"; })) throw bad("A heat is still live. Ask Judge 1 to set it to Finished first.");
-              var snap = T.publicMeet(Object.assign({ id: m.id }, m), map);
+              if (hs.some(function (h) { return h.status === "live"; })) throw bad("A heat is still live. Ask Judge 1 to set it to Heat is over first.");
+              var snap = T.publicMeet(Object.assign({ id: m.id }, m), map), issues = [];
               if (!snap.divisions.length) throw bad("Nothing has been scored in this meet yet.");
+              var waiting = hs.filter(function (h) { return !h.status && h.s && Object.keys(h.s).length; }).length;
+              if (waiting) issues.push(waiting + (waiting === 1 ? " heat has riders but was never run" : " heats have riders but were never run"));
+              var unscored = 0; snap.divisions.forEach(function (d) { d.heats.forEach(function (h) { if (h.status === "complete") h.surfers.forEach(function (x) { if (!x.waves.length) unscored++; }); }); });
+              if (unscored) issues.push(unscored + (unscored === 1 ? " rider in a finished heat has no score" : " riders in finished heats have no score"));
+              if (issues.length && closeWarn !== m.id) { closeWarn = m.id; throw bad("Before closing: " + issues.join("; ") + ". To close anyway, tap Close meet again, then confirm."); }
+              closeWarn = "";
               return F.closeMeet(m.id, snap);
             }), function () { if (manage === m.id) setManage(m.id); });
           }));
-        } else row.appendChild(small("Reopen", "ghost small", function () { run("Reopening…", F.reopenMeet(m.id)); }));
-        row.appendChild(small("Delete meet", "ghost small danger", function () { delId = delId === m.id ? "" : m.id; editId = ""; draw(); }));
+        } else {
+          row.appendChild(small("Results PDF", "ghost small", function () { printResults(m); }));
+          row.appendChild(tap("Reopen", "reopen:" + m.id, function () { run("Reopening…", F.reopenMeet(m.id)); }));
+        }
+        var dm = small("Delete meet", "ghost small danger", function () { delId = delId === m.id ? "" : m.id; editId = ""; draw(); }); if (safe) { dm.disabled = true; dm.textContent = "Delete meet (locked)"; } row.appendChild(dm);
         c.appendChild(row);
         if (editId === m.id) c.appendChild(metaForm(m));
         if (delId === m.id) {
@@ -461,7 +485,7 @@
       var divs = [], idx = {};
       list.forEach(function (h) { var d = idx[h.division]; if (!d) { d = idx[h.division] = { name: h.division, di: h.di, heats: [] }; divs.push(d); } d.heats.push(h); });
       var redo = el("div", "jrow");
-      redo.appendChild(small("Redo heat creation", "ghost small", function () { tab = "signups"; planOpen = true; walkinOpen = false; planTarget = m.id; planHeats = null; confirm = ""; draw(); window.scrollTo(0, 0); }));
+      var rb = small(safe ? "Redo heat creation (locked)" : "Redo heat creation", "ghost small", function () { tab = "signups"; planOpen = true; walkinOpen = false; planTarget = m.id; planHeats = null; confirm = ""; draw(); window.scrollTo(0, 0); }); if (safe) rb.disabled = true; redo.appendChild(rb);
       var ridersAll = []; list.forEach(function (h) { if (h.status !== "closed") h.riders.forEach(function (r) { if (!r.scored) ridersAll.push({ heat: h.id, sid: r.sid }); }); });
       if (ridersAll.length) redo.appendChild(tap("Empty all heats (" + ridersAll.length + ")", "emptyall", function () {
         run("Emptying…", Promise.all(ridersAll.map(function (x) { return F.removeSurfer(m.id, x.heat, x.sid); })), function () { mnote = "Took " + ridersAll.length + " riders out of the heats. Riders who have scores were left in."; });
@@ -490,10 +514,7 @@
           }); });
           if (!any) pa.appendChild(el("p", null, "There are no riders in the heats yet."));
         }
-        document.body.classList.add("printing");
-        var done = function () { document.body.classList.remove("printing"); if (pa.parentNode) pa.remove(); window.removeEventListener("afterprint", done); };
-        window.addEventListener("afterprint", done);
-        setTimeout(function () { try { window.print(); } catch (e) { done(); } }, 50);
+        printOut(pa);
       }
       var sizeRow = el("div", "jrow adm-sizerow"); sizeRow.appendChild(el("span", "jlabel", "Riders per heat:"));
       var ss = el("select"); ss.setAttribute("aria-label", "Riders per heat");
@@ -646,31 +667,6 @@
           .then(function () { note.textContent = "Saved. The Home and Meet sign up pages show it now."; })
           .catch(function (x) { note.className = "jnote bad"; note.textContent = msg(x); }).then(function () { save.disabled = false; });
       });
-    }
-
-    /* October and November */
-    function drawOld() {
-      var c = el("section", "panel"); c.appendChild(el("h2", null, "October and November results"));
-      c.appendChild(el("p", "sub", "Adds the October 18 and November 28 meets to Past results, with the finishing order only (no wave scores were recorded). If either meet is already on the site, it is replaced by this version."));
-      OLD.forEach(function (m) { c.appendChild(el("p", "hint", m.title + " · " + m.date + " · " + m.divisions.map(function (d) { return d.name + " (" + d.heats[0].surfers.length + ")"; }).join(", "))); });
-      var note = el("p", "jnote", ""), go = btn("Add October and November results", "", function () {
-        go.disabled = true; note.className = "jnote"; note.textContent = "Saving…";
-        new Promise(function (res) { var done = false, stop = F.listenMeets({}, function (l) { if (!done && l) { done = true; res(l); setTimeout(stop, 0); } }); })
-          .then(function (existing) {
-            var chain = Promise.resolve();
-            OLD.forEach(function (m) {
-              existing.filter(function (x) { return x.date === m.date || String(x.title || "").toLowerCase() === m.title.toLowerCase(); }).forEach(function (x) {
-                chain = chain.then(function () { return F.heatIds(x.id).then(function (ids) { return F.deleteMeet(x.id, ids); }); });
-              });
-              chain = chain.then(function () { return F.importMeet({ title: m.title, date: m.date, beach: m.beach }, m.divisions); });
-            });
-            return chain;
-          })
-          .then(function () { note.textContent = "Done. Both meets are in Past results."; })
-          .catch(function (x) { note.className = "jnote bad"; note.textContent = msg(x); })
-          .then(function () { go.disabled = false; });
-      });
-      c.appendChild(go); c.appendChild(note); view.appendChild(c);
     }
 
     stops.push(F.listenMeets({}, function (l) { if (l) { meetsList = l; if (tab === "meets" && !isTyping()) draw(); else drawTabs(); } }));

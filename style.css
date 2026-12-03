@@ -343,3 +343,6 @@ button.padkey.back { font-size: 1.3rem; }
 
 /* a chip that cannot be tapped should not look like a button */
 span.jchip:not(.best) { border-color: transparent; background: transparent; padding-left: 0; }
+.jpres { font-size: 0.85rem; margin-right: auto; } .jpres.warn { color: #e4b23a; font-weight: 600; } .jpres.ok { color: var(--muted); }
+.jclose { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 0 3.4rem; } .jclose small { color: var(--muted); } .jclose small.jclosewarn { color: #e4b23a; font-weight: 600; }
+@media (max-width: 560px) { .jclose { margin-left: 0; } }

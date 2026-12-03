@@ -4,9 +4,8 @@
 
   /* ---------- the few things to edit ---------- */
   var CONFIG = {
-    // The Web app URL from Google Apps Script (see Code.gs for the steps).
     divisions: ["U14 Girls", "U14 Boys", "U18 Girls", "U18 Boys", "Open Women", "Open Men", "Masters Women", "Masters Men"],
-    // Shown until the Google Sheet answers, and if it can't be reached. After setup, the sheet is the source of truth.
+    // The default meet details; the Admin > Sign-up page tab overrides them.
     meet: { title: "December meet", date: "", time: "9:00 am", beach: "Beach to be announced", note: "The beach is posted on Instagram at first light on meet day.", signupOpen: true },
     // Firebase (free) holds the scores. Paste the values from Firebase console > Project settings > Your apps > Web app.
     firebase: { apiKey: "AIzaSyCDva7-VDrz1-ITxM9y7vI4dedT3zQLjhY", authDomain: "tofino-boardriders.firebaseapp.com", projectId: "tofino-boardriders", appId: "1:337432465524:web:212682c2e3893dfe730121" }

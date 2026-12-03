@@ -16,7 +16,7 @@
   function newId() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3); }
   T.newId = newId;
 
-  /* ---------- scoring (the same rules the Google Sheet used) ---------- */
+  /* ---------- scoring (best two waves added) ---------- */
   // One heat document -> the heat as people see it. `seat` (1 to 4) adds that judge's own scores for the judges' screen.
   T.heatView = function (id, h, min, seat) {
     var out = { id: id, division: h.division || "", heat: h.name || "", status: h.status || "", di: h.di || 0, hi: h.hi || 0, surfers: [], min: min };
@@ -140,7 +140,10 @@
   if (T.configured) T.ready = (function () {
     return Promise.all([import(BASE + "firebase-app.js"), import(BASE + "firebase-firestore.js"), import(BASE + "firebase-auth.js")]).then(function (m) {
       S = m[1]; var app = m[0].initializeApp(cfg);
-      db = S.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+      // Keep a copy on the device, so scores typed with no signal wait there and are sent when the signal comes back (even after a reload).
+      var fsOpts = { experimentalAutoDetectLongPolling: true }; db = null;
+      try { if (S.persistentLocalCache) { var lc = {}; if (S.persistentMultipleTabManager) lc.tabManager = S.persistentMultipleTabManager(); db = S.initializeFirestore(app, Object.assign({ localCache: S.persistentLocalCache(lc) }, fsOpts)); } } catch (e) { db = null; }
+      if (!db) db = S.initializeFirestore(app, fsOpts);
       auth = m[2].getAuth(app);
       return new Promise(function (resolve, reject) {
         var done = false;
@@ -277,13 +280,16 @@
     return function () { dead = true; stop(); };
   };
   F.deleteListItem = ready(function (name, id) { return S.deleteDoc(ref(name, id)); });
-  // One-time move of an old meet from the Google Sheet: the meet and its saved results copy.
-  F.importMeet = ready(function (info, divisions) {
-    var id = newId(), b = S.writeBatch(db);
-    b.set(ref("meets", id), { title: info.title || "Club meet", date: info.date, beach: info.beach || "", status: "closed", live: false, created: Date.now() });
-    b.set(ref("meets", id, "snap", "s"), { json: JSON.stringify({ divisions: divisions }) });
-    return b.commit().then(function () { return id; });
-  });
+  // Which judges have their phone open: each judge's page writes a heartbeat now and then; Judge 1 reads them.
+  F.heartbeat = ready(function (seat) { return S.setDoc(ref("presence", String(seat)), { t: Date.now() }); });
+  F.listenPresence = function (cb) {
+    var stop = function () {}, dead = false;
+    T.ready.then(function () {
+      if (dead) return;
+      stop = S.onSnapshot(col("presence"), function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data().t; }); cb(o); }, function () { cb(null); });
+    });
+    return function () { dead = true; stop(); };
+  };
 
   /* ---------- organizer: moving riders, walk-ins, creating heats from sign-ups ---------- */
   F.updateSignup = ready(function (id, fields) { return S.updateDoc(ref("signups", id), fields); });
