@@ -77,7 +77,7 @@
       });
     }
   };
-  // When every heat of a round that has riders is finished, the top two of each heat move up to the next round.
+  // As soon as a heat is finished or closed, its top two move up to the next round.
   // Riders are spread across the next round's heats (winner of heat 1 and runner-up of heat 2 meet, and so on) so heat-mates are split up.
   // Returns null when nothing should move yet, else { writes: [{ heatId, name }], to: [heat names], skipped: [heat names] }.
   T.advancePlan = function (map, min, division, doneId, doneStatus) {
@@ -88,16 +88,16 @@
     }).filter(function (x) { return x.r >= 0; }).sort(function (a, b) { return a.hi - b.hi; });
     var cur = hs.filter(function (x) { return x.id === doneId; })[0];
     if (!cur || cur.r >= 3 || (doneStatus !== "complete" && doneStatus !== "closed")) return null;
-    var round = hs.filter(function (x) { return x.r === cur.r && x.n > 0; });
-    if (!round.length || round.some(function (x) { return x.status !== "complete" && x.status !== "closed"; })) return null;
+    if (!cur.n) return null;
+    var same = hs.filter(function (x) { return x.r === cur.r; });
     var nr = 9; hs.forEach(function (x) { if (x.r > cur.r && x.r < nr) nr = x.r; });
     var targets = hs.filter(function (x) { return x.r === nr; });
     if (!targets.length) return null;
     var started = function (x) { return !!x.status || ["j1", "j2", "j3", "j4", "ov"].some(function (k) { return x.h[k] && Object.keys(x.h[k]).length; }); };
     var have = {}; targets.forEach(function (t) { Object.keys(t.h.s || {}).forEach(function (sid) { have[norm(t.h.s[sid].n)] = 1; }); });
     var writes = [], to = {}, skipped = {};
-    round.forEach(function (x, i) {
-      var v = T.heatView(x.id, x.h, min, 0), top = v.surfers.filter(function (s) { return s.scored || v.surfers.length <= 2; }).slice(0, 2);
+    [cur].forEach(function (x) {
+      var i = same.indexOf(x), v = T.heatView(x.id, x.h, min, 0), top = v.surfers.filter(function (s) { return s.scored || v.surfers.length <= 2; }).slice(0, 2);
       top.forEach(function (s, p) {
         var t = targets[(i + p) % targets.length], k = norm(s.name);
         if (have[k]) return;
