@@ -41,7 +41,7 @@
     sids.forEach(function (sid) {
       var info = h.s[sid], ov = (h.ov || {})[sid] || [], cols = [];
       for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
-      var waves = [], j = [], avg = [], n = [], pres = [], anyJ = false;
+      var waves = [], j = [], avg = [], n = [], pres = [], anyJ = false, pend = null;
       for (var k = 0; k < WAVES; k++) {
         var cnt = 0, sum = 0, row = [], who = [];
         for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; who.push(q + 1); } }
@@ -52,9 +52,10 @@
         else if (o === -2 && cnt >= 1) official = r2(sum / cnt); // Judge 1 chose to count the scores that are in; later changes still update it
         else if (cnt >= min) official = r2(sum / cnt);
         avg.push(official); n.push(cnt);
+        if (official === null && cnt > 0 && !pend) pend = { w: k + 1, n: cnt }; // a wave some judges have scored but that does not count yet
         if (official !== null) { waves.push(official); j.push(row); }
       }
-      var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null, color: cmap[sid] || null };
+      var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null, color: cmap[sid] || null, pend: pend };
       if (anyJ) s.j = j;
       if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
@@ -183,6 +184,7 @@
     return { division: v.division, heat: v.heat, status: st, surfers: v.surfers.map(function (s) {
       var o = { name: s.name, waves: s.waves, best: s.best, total: s.total, rank: s.rank };
       if (v.status === "live" && s.color) o.color = s.color;
+      if (v.status === "live" && s.pend) o.pend = s.pend; // only how many judges are in, never the scores
       if (s.lead != null) o.lead = s.lead; if (s.needed != null) o.needed = s.needed; if (s.j) o.j = s.j;
       return o;
     }) };

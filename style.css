@@ -361,8 +361,8 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 .cswatch.on { outline: 3px solid var(--vest); outline-offset: 2px; }
 .cswatch .cwl { position: absolute; left: 0; right: 0; bottom: -18px; font-size: 0.7rem; color: var(--muted); text-align: center; }
 .cpick { padding-bottom: 20px; }
-.tabs a.islive { color: #e5392b; }
+.tabs a.islive, .tabs a.islive[aria-current="page"], .tabs a.islive:hover { color: #e5392b; }
 .tabs a.islive::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: #e5392b; margin-right: 0.4em; vertical-align: 0.05em; animation: livepulse 1.4s ease-in-out infinite; }
-.tabs a.islive::after { content: " now"; }
 @keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .tabs a.islive::before { animation: none; } }
+.note-pend { color: var(--muted); font-size: 0.8rem; }
