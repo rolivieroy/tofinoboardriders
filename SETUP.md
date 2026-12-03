@@ -70,3 +70,6 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 - Solo testing is only on the Judges page when the address ends in `?solo=1`.
 - Rule for the day: do not move riders in a heat while it is live.
 - The Old results import and Apps Script leftovers were removed.
+
+## Changing a score after the heat is over
+Judge 1 can still fix a score in a finished heat. If that changes who is in the top 2, a yellow notice appears ("This changes who moves up") with one button, **Update next round**, which swaps the riders in the next round. It does not swap anyone if the next heat has already started (the notice says so; fix it in Admin). Riders moved up before this update carry no marker, so only newly moved riders can be swapped out.

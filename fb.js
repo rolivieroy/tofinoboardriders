@@ -102,10 +102,39 @@
         var t = targets[(i + p) % targets.length], k = norm(s.name);
         if (have[k]) return;
         if (started(t)) { skipped[t.h.name] = 1; return; }
-        have[k] = 1; to[t.h.name] = 1; writes.push({ heatId: t.id, name: s.name });
+        have[k] = 1; to[t.h.name] = 1; writes.push({ heatId: t.id, name: s.name, from: doneId });
       });
     });
     return writes.length || Object.keys(skipped).length ? { writes: writes, to: Object.keys(to), skipped: Object.keys(skipped) } : null;
+  };
+  // After a finished heat's scores are changed: who should now be in the next round, compared with who was moved up from this heat.
+  // Returns null when nothing differs. Riders moved up before this feature existed carry no marker and are never removed.
+  T.advanceFix = function (map, min, division, doneId) {
+    var norm = function (x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+    var rd = function (n) { n = String(n || "").toLowerCase(); return /round 1/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : -1; };
+    var hs = Object.keys(map).filter(function (k) { return (map[k].division || "") === division; }).map(function (k) {
+      return { id: k, h: map[k], r: rd(map[k].name), hi: map[k].hi || 0, status: map[k].status || "" };
+    }).filter(function (x) { return x.r >= 0; }).sort(function (a, b) { return a.hi - b.hi; });
+    var cur = hs.filter(function (x) { return x.id === doneId; })[0];
+    if (!cur || cur.r >= 3 || (cur.status !== "complete" && cur.status !== "closed") || !Object.keys(cur.h.s || {}).length) return null;
+    var same = hs.filter(function (x) { return x.r === cur.r; }), nr = 9; hs.forEach(function (x) { if (x.r > cur.r && x.r < nr) nr = x.r; });
+    var targets = hs.filter(function (x) { return x.r === nr; }); if (!targets.length) return null;
+    var started = function (x) { return !!x.status || ["j1", "j2", "j3", "j4", "ov"].some(function (k) { return x.h[k] && Object.keys(x.h[k]).length; }); };
+    var v = T.heatView(cur.id, cur.h, min, 0), i = same.indexOf(cur);
+    var top = v.surfers.filter(function (x) { return x.scored || v.surfers.length <= 2; }).slice(0, 2), keep = {};
+    top.forEach(function (x) { keep[norm(x.name)] = 1; });
+    var present = {}, stale = [], add = [], blocked = {};
+    targets.forEach(function (t) { Object.keys(t.h.s || {}).forEach(function (sid) {
+      var e = t.h.s[sid], k = norm(e.n); present[k] = 1;
+      if (e.f === doneId && !keep[k]) { if (started(t)) blocked[t.h.name] = 1; else stale.push({ heatId: t.id, sid: sid, name: e.n, heatName: t.h.name }); }
+    }); });
+    top.forEach(function (x, p) {
+      if (present[norm(x.name)]) return;
+      var t = targets[(i + p) % targets.length];
+      if (started(t)) blocked[t.h.name] = 1; else add.push({ heatId: t.id, name: x.name, from: doneId, heatName: t.h.name });
+    });
+    if (!stale.length && !add.length && !Object.keys(blocked).length) return null;
+    return { top: top.map(function (x) { return x.name; }), remove: stale, add: add, blocked: Object.keys(blocked) };
   };
   // The heat as the public pages show it (a closed heat counts as finished). Heats nobody has started are hidden (null).
   T.publicHeat = function (v) {
@@ -217,7 +246,13 @@
   });
   F.advance = ready(function (meetId, writes) { // add the riders who moved up (one write per heat)
     var by = {}, t = Date.now();
-    writes.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s." + T.newId()] = { n: w.name, o: t + i }; });
+    writes.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s." + T.newId()] = w.from ? { n: w.name, o: t + i, f: w.from } : { n: w.name, o: t + i }; });
+    return Promise.all(Object.keys(by).map(function (id) { return S.updateDoc(ref("meets", meetId, "heats", id), by[id]); }));
+  });
+  F.fixAdvance = ready(function (meetId, removes, adds) { // swap the riders moved up from a heat whose scores changed (one write per heat)
+    var by = {}, t = Date.now();
+    removes.forEach(function (x) { (by[x.heatId] = by[x.heatId] || {})["s." + x.sid] = S.deleteField(); });
+    adds.forEach(function (w, i) { (by[w.heatId] = by[w.heatId] || {})["s." + T.newId()] = { n: w.name, o: t + i, f: w.from }; });
     return Promise.all(Object.keys(by).map(function (id) { return S.updateDoc(ref("meets", meetId, "heats", id), by[id]); }));
   });
   F.renameSurfer = ready(function (meetId, heatId, sid, name) {

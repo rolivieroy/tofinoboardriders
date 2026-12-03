@@ -593,6 +593,21 @@
       var closed = false, kind = heat.status === "live" ? "live" : (heat.status === "complete" || heat.status === "closed") ? "over" : "wait";
       var banText = kind === "live" ? "HEAT IS LIVE" : kind === "over" ? "HEAT IS OVER" : (isHead() ? "WAITING. Tap Heat is Live when the heat starts." : "WAITING for Judge 1 to start the heat");
       var ban = el("div", "jbanner " + kind, banText); ban.setAttribute("role", "status"); box.appendChild(ban);
+      if (isHead() && kind === "over" && heats) { // scores of a finished heat were changed: offer to fix who moved up
+        var mt2 = meetById(pick.meet), fx = T.advanceFix(heats, (mt2 && mt2.min) || T.MIN_JUDGES, heat.division || "", pick.heat);
+        if (fx) {
+          var fb = el("div", "jfix"); fb.setAttribute("role", "status");
+          var parts = ["The top 2 are now " + fx.top.join(" and ") + "."];
+          if (fx.remove.length) parts.push("Remove " + fx.remove.map(function (x) { return x.name + " (" + x.heatName + ")"; }).join(", ") + ".");
+          if (fx.add.length) parts.push("Add " + fx.add.map(function (x) { return x.name + " (" + x.heatName + ")"; }).join(", ") + ".");
+          if (fx.blocked.length) parts.push(fx.blocked.join(", ") + " has already started, so change it in Admin.");
+          fb.appendChild(el("strong", null, "This changes who moves up. ")); fb.appendChild(document.createTextNode(parts.join(" ")));
+          if (fx.remove.length || fx.add.length) fb.appendChild(btn("Update next round", "", function () {
+            advMsg = "Next round updated."; track(F.fixAdvance(pick.meet, fx.remove, fx.add));
+          }));
+          box.appendChild(fb);
+        }
+      }
       if (seat) { var hp = el("details", "jhelp"); hp.appendChild(el("summary", null, "How scoring works")); hp.appendChild(el("p", null, "Type your own score for each wave. The best 2 waves count. A wave counts once all " + heat.min + " judges have scored it (the average of their scores). You only see your own scores until then.")); box.appendChild(hp); }
       else box.appendChild(el("p", "hint", "You are scoring on your own: the scores you type are the official wave scores."));
       if (isHead() && !closed) {

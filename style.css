@@ -346,3 +346,4 @@ span.jchip:not(.best) { border-color: transparent; background: transparent; padd
 .jpres { font-size: 0.85rem; margin-right: auto; } .jpres.warn { color: #e4b23a; font-weight: 600; } .jpres.ok { color: var(--muted); }
 .jclose { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 0 3.4rem; } .jclose small { color: var(--muted); } .jclose small.jclosewarn { color: #e4b23a; font-weight: 600; }
 @media (max-width: 560px) { .jclose { margin-left: 0; } }
+.jfix { border: 2px solid #e4b23a; border-radius: 10px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; line-height: 1.4; }
