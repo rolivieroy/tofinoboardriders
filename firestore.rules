@@ -7,7 +7,7 @@ rules_version = '2';
 //     the secret document config/codes (fields: judge, organizer). Nobody can read that document from a browser or the page.
 //   - Seat 1 to 4 = judges 1 to 4. Seat 0 = organizer scoring on their own.
 //   - A judge can only change their own seat's scores. Only seat 1 (or the organizer) can start/finish heats or set a wave for everyone.
-//   - Only the organizer can rename or delete heats and divisions, close, reopen or delete a meet.
+//   - Only the organizer can rename heats or delete divisions and heats with riders (Judge 1 can delete an empty, unstarted heat), close, reopen or delete a meet.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -88,7 +88,8 @@ service cloud.firestore {
       match /heats/{heatId} {
         allow read: if true;
         allow create: if isJudge() && seat() <= 1 && meetOpen();
-        allow delete: if isOrganizer();
+        // Judge 1 can delete a heat that is empty and not started; the organizer can delete any heat
+        allow delete: if isOrganizer() || (isJudge() && seat() <= 1 && meetOpen() && resource.data.status == '' && resource.data.s.size() == 0);
         allow update: if isJudge() && (
           // names of surfers: Judge 1 or the organizer, while the heat is not closed
           (seat() <= 1 && changed().hasOnly(['s']) && resource.data.status != 'closed') ||

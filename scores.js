@@ -141,7 +141,7 @@
     var host = $("judgeApp");
     if (!T.configured) return showMessage(host, "The scoring system is not connected yet.");
     var me = null, seat = 0, role = "judge", meets = [], pick = { meet: "", div: "", heat: "" }, heats = null, stopHeats = null, curMeet = "";
-    var pending = 0, busy = false, editing = null, focusId = "", note = "", noteBad = false, form = null, confirmClose = false;
+    var pending = 0, busy = false, editing = null, focusId = "", note = "", noteBad = false, form = null, confirmClose = false, confirmDel = false;
     var seatPicked = false;
     try { var sm = /[?&]seat=([1-4])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
     var SAVE_ERR = "Not saved. Check your connection and try again.";
@@ -263,7 +263,7 @@
       box.appendChild(tabRow(divs.map(function (x) { return { id: x.name, label: x.name }; }), pick.div, "Categories", function (id) { pick.div = id; pick.heat = ""; editing = null; adding = null; draw(); }));
       if (isHead()) box.appendChild(addBar("division", "Add division", divs, d));
       box.appendChild(el("p", "level", "Heat"));
-      box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; adding = null; confirmClose = false; draw(); }, "heats"));
+      box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; adding = null; confirmClose = false; confirmDel = false; draw(); }, "heats"));
       if (isHead()) box.appendChild(addBar("heat", "Add heat", divs, d));
       host.appendChild(box);
       var area = el("div", null); area.id = "jHeat"; host.appendChild(area);
@@ -273,7 +273,6 @@
     // Judge 1 (and Solo) can add a division or a heat on the day, in case the organizer did not create it.
     function addBar(kind, label, divs, d) {
       var wrap = el("div", "jadd2");
-      if (!adding || adding !== kind) { var b = el("button", "ghost small", label); b.type = "button"; b.addEventListener("click", function () { adding = kind; addErr = ""; draw(); }); wrap.appendChild(b); return wrap; }
       function save(v) { // adds a division or a heat; returns false (with a message) when the name is not allowed
         var low = v.toLowerCase();
         if (v.length < 2) { addErr = "Enter a name."; return false; }
@@ -288,13 +287,12 @@
         }
         return true;
       }
-      if (kind === "heat") { // one button per standard heat this division does not have yet
+      var missing = kind === "heat" ? T.HEATS.filter(function (h) { return !d.heats.some(function (x) { return x.heat.toLowerCase() === h.toLowerCase(); }); }) : [];
+      if (adding !== kind) { // the missing standard heats are always one tap away
         var row = el("div", "jrow");
-        T.HEATS.forEach(function (h) {
-          if (d.heats.some(function (x) { return x.heat.toLowerCase() === h.toLowerCase(); })) return;
-          var hb = el("button", "ghost small", h); hb.type = "button"; hb.addEventListener("click", function () { adding = null; save(h); draw(); }); row.appendChild(hb);
-        });
-        if (row.children.length) wrap.appendChild(row);
+        missing.forEach(function (h) { var hb = el("button", "ghost small", "+ " + h); hb.type = "button"; hb.addEventListener("click", function () { save(h); draw(); }); row.appendChild(hb); });
+        var b = el("button", "ghost small", kind === "heat" ? "+ Other heat" : label); b.type = "button"; b.addEventListener("click", function () { adding = kind; addErr = ""; draw(); }); row.appendChild(b);
+        wrap.appendChild(row); return wrap;
       }
       var f = el("form", "jrow"); f.noValidate = true;
       var i = el("input", "jinput"); i.type = "text"; i.autocomplete = "off"; i.setAttribute("aria-label", label); i.placeholder = kind === "heat" ? "Or type another heat name" : "Division name";
@@ -507,6 +505,11 @@
         var more = el("div", "jrow");
         more.appendChild(closed ? btn("Reopen heat", "", function () { saveStatus("complete"); })
           : btn(confirmClose ? "Tap again to close heat" : "Close heat", "ghost small", function () { if (!confirmClose) { confirmClose = true; renderHeat(); } else { confirmClose = false; saveStatus("closed"); } }));
+        if (!heat.surfers.length && !heat.status) // only an empty heat nobody has started can be deleted here
+          more.appendChild(btn(confirmDel ? "Tap again to delete heat" : "Delete empty heat", "ghost small danger", function () {
+            if (!confirmDel) { confirmDel = true; return renderHeat(); }
+            confirmDel = false; var gone = pick.heat; pick.heat = ""; track(F.deleteHeat(pick.meet, gone)); draw();
+          }));
         box.appendChild(more);
       }
       area.appendChild(box);
