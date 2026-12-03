@@ -124,7 +124,10 @@
       var m = chooseMeet();
       if (m) { pick = m.date; follow(m); }
       host.textContent = "";
-      if (!m) return showMessage(host, "No heats yet. Scores appear here as soon as the judges start.");
+      if (!m) { // only open meets live here; finished meets are in Past results
+        var np = el("section", "panel"); np.appendChild(el("p", "hint", "No meet is on right now. Scores appear here as soon as the judges start. Finished meets are in "));
+        var pl = el("a", null, "Past results"); pl.href = "results.html"; np.firstChild.appendChild(pl); np.firstChild.appendChild(document.createTextNode(".")); host.appendChild(np); stamp(); return;
+      }
       if ($("liveTitle")) $("liveTitle").textContent = [m.title, shortDate(m.date), m.beach].filter(Boolean).join(" · ");
       var heats = heatsOf(m);
       if (meets.length > 1) {
@@ -152,7 +155,7 @@
       if (b) t.appendChild(b);
       c.appendChild(t); c.appendChild(heatList(h, open)); return c;
     }
-    F.listenMeets({ limit: 8 }, function (list, err) { errored = !!err; if (list) meets = list; draw(); });
+    F.listenMeets({ onlyOpen: true, limit: 8 }, function (list, err) { errored = !!err; if (list) meets = list.filter(function (x) { return x.status !== "closed"; }); draw(); });
   })();
 
   /* ---------- Score entry ---------- */

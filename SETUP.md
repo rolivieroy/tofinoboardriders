@@ -87,3 +87,6 @@ On the Judges page (Judge 1 or Solo), **+ Round of 16 heat** shows a list of Rou
 - Each rider in a heat gets a jersey colour: yellow, red, blue, white, green, black, pink, orange (in that order). Judge 1 taps the colour chip on a rider to change it; if someone else has that colour, the two swap. Once a heat is live the colours are saved, so they stay put if a rider is removed. Colours show on the Judges page, the public Live page and the Admin heat board.
 - While a heat is live, the Live tab in the menu is red with a pulsing dot, also when you are on the Live page. Spectators see "Wave N: x of 4 judges in" under a rider while judges are scoring (never the scores or total until the wave counts).
 - No rules change is needed for these.
+
+## Live page shows open meets only
+The Live page only shows meets that are still open (live heats and the latest finished heats). When a meet is closed it disappears from Live and lives in Past results. With no open meet, Live says so and links to Past results.
