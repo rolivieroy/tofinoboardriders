@@ -145,7 +145,7 @@
     var seatPicked = false;
     try { var sm = /[?&]seat=([1-4])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
     var SAVE_ERR = "Not saved. Check your connection and try again.";
-    var advMsg = "", solo = false; // solo: one device is the whole panel (for testing); its scores count as the official ones straight away
+    var adding = null, addErr = "", advMsg = "", solo = false; // solo: one device is the whole panel (for testing); its scores count as the official ones straight away
     function seatName() { return solo ? "Solo (testing)" : "Judge " + seat + (seat === 1 ? " (head judge)" : ""); }
     function isHead() { return seat === 1; }
     function setTitle() { try { document.title = (me ? "Judge " + seat : "Judges") + " · Tofino Boardriders Club"; } catch (e) {} }
@@ -261,13 +261,44 @@
       if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
       box.appendChild(el("p", "level", "Category"));
       box.appendChild(tabRow(divs.map(function (x) { return { id: x.name, label: x.name }; }), pick.div, "Categories", function (id) { pick.div = id; pick.heat = ""; editing = null; draw(); }));
+      if (isHead()) box.appendChild(addBar("division", "Add division", divs, d));
       box.appendChild(el("p", "level", "Heat"));
       box.appendChild(tabRow(d.heats.map(function (x) { return { id: x.id, label: x.heat, sub: [x.surfers.length + " surfers", statusLabel(x.status)].filter(Boolean).join(" · ") }; }), pick.heat, "Heats", function (id) { pick.heat = id; editing = null; confirmClose = false; draw(); }, "heats"));
+      if (isHead()) box.appendChild(addBar("heat", "Add heat", divs, d));
       host.appendChild(box);
       var area = el("div", null); area.id = "jHeat"; host.appendChild(area);
       renderHeat();
     }
 
+    // Judge 1 (and Solo) can add a division or a heat on the day, in case the organizer did not create it.
+    function addBar(kind, label, divs, d) {
+      var wrap = el("div", "jadd2");
+      if (!adding || adding !== kind) { var b = el("button", "ghost small", label); b.type = "button"; b.addEventListener("click", function () { adding = kind; addErr = ""; draw(); }); wrap.appendChild(b); return wrap; }
+      var f = el("form", "jrow"); f.noValidate = true;
+      var i = el("input", "jinput"); i.type = "text"; i.autocomplete = "off"; i.setAttribute("aria-label", label); i.placeholder = kind === "heat" ? "Heat name (for example Quarter-Final Heat 3)" : "Division name";
+      if (kind === "heat") { var dl = el("datalist"); dl.id = "jHeatNames"; T.HEATS.forEach(function (h) { if (!d.heats.some(function (x) { return x.heat.toLowerCase() === h.toLowerCase(); })) { var o = el("option"); o.value = h; dl.appendChild(o); } }); i.setAttribute("list", "jHeatNames"); f.appendChild(dl); }
+      var go = el("button", null, "Add"), cn = el("button", "ghost", "Cancel"); go.type = "submit"; cn.type = "button";
+      cn.addEventListener("click", function () { adding = null; draw(); });
+      f.appendChild(i); f.appendChild(go); f.appendChild(cn); wrap.appendChild(f);
+      if (addErr) wrap.appendChild(el("p", "err", addErr));
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var v = i.value.replace(/\s+/g, " ").trim().slice(0, 40), low = v.toLowerCase();
+        if (v.length < 2) { addErr = "Enter a name."; return draw(); }
+        if (kind === "division") {
+          if (divs.some(function (x) { return x.name.toLowerCase() === low; })) { addErr = "There is already a division with that name."; return draw(); }
+          var di = divs.reduce(function (a, x) { return Math.max(a, x.di); }, 0) + 1; adding = null; pick.div = v; pick.heat = "";
+          track(F.addDivision(pick.meet, v, di));
+        } else {
+          if (d.heats.some(function (x) { return x.heat.toLowerCase() === low; })) { addErr = "This division already has a heat with that name."; return draw(); }
+          var std = -1; T.HEATS.forEach(function (h, k) { if (h.toLowerCase() === low) std = k; });
+          var hi = std >= 0 ? std : d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1; adding = null;
+          track(F.addHeat(pick.meet, d.name, d.di, v, hi));
+        }
+        draw();
+      });
+      setTimeout(function () { i.focus(); }, 0);
+      return wrap;
+    }
     function drawForm() {
       var edit = form.mode === "edit", m = edit ? meetById(pick.meet) : null;
       var p = el("section", "panel"), f = el("form", "stack"); f.noValidate = true;
