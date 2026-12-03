@@ -71,7 +71,7 @@
   /* ---------- the admin screen ---------- */
   function app() {
     host.textContent = "";
-    var tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "";
+    var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "";
     var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "";
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
@@ -445,6 +445,13 @@
       }).sort(function (a, b2) { return (a.di - b2.di) || (a.hi - b2.hi); });
       var divs = [], idx = {};
       list.forEach(function (h) { var d = idx[h.division]; if (!d) { d = idx[h.division] = { name: h.division, di: h.di, heats: [] }; divs.push(d); } d.heats.push(h); });
+      var redo = el("div", "jrow");
+      redo.appendChild(small("Redo heat creation", "ghost small", function () { tab = "signups"; planOpen = true; walkinOpen = false; planTarget = m.id; planHeats = null; confirm = ""; draw(); window.scrollTo(0, 0); }));
+      var ridersAll = []; list.forEach(function (h) { if (h.status !== "closed") h.riders.forEach(function (r) { if (!r.scored) ridersAll.push({ heat: h.id, sid: r.sid }); }); });
+      if (ridersAll.length) redo.appendChild(tap("Empty all heats (" + ridersAll.length + ")", "emptyall", function () {
+        run("Emptying…", Promise.all(ridersAll.map(function (x) { return F.removeSurfer(m.id, x.heat, x.sid); })), function () { mnote = "Took " + ridersAll.length + " riders out of the heats. Riders who have scores were left in."; });
+      }));
+      box.appendChild(redo);
       var sizeRow = el("div", "jrow adm-sizerow"); sizeRow.appendChild(el("span", "jlabel", "Riders per heat:"));
       var ss = el("select"); ss.setAttribute("aria-label", "Riders per heat");
       [3, 4, 5, 6, 7, 8].forEach(function (n) { var o = el("option", null, String(n)); o.value = String(n); ss.appendChild(o); }); ss.value = String(heatSize);
@@ -490,7 +497,7 @@
             run("Adding…", F.addSurfer(m.id, cands[0].id, T.newId(), v, Date.now()), function () { mnote = "Added " + v + " to " + d.name + ", " + cands[0].name + "."; });
           }));
         }
-        var ul = el("ul", "adm-heatlist");
+        var ul = el("ul", "adm-heatlist"), ulEmpty = el("ul", "adm-heatlist");
         var lowRound = startRound(d.heats);
         d.heats.forEach(function (h) {
           var li = el("li", "adm-heat" + (h.n ? "" : " empty")), line = el("div", "adm-rider"), hk = "heat:" + h.id;
@@ -537,9 +544,18 @@
             }));
           }
           dropTarget(li, function (payload) { var p = payload.split(":"); if (p[0] === "rider") moveRider(m, p[1], p[2], h.id); });
-          ul.appendChild(li);
+          (h.n || h.status ? ul : ulEmpty).appendChild(li);
         });
-        dv.appendChild(ul); box.appendChild(dv);
+        dv.appendChild(ul);
+        if (ulEmpty.children.length) { // heats with nobody in them stay out of the way until opened
+          var ed = el("details", "adm-emptyheats"), ek = d.name;
+          ed.appendChild(el("summary", null, (ul.children.length ? "Empty heats" : "Heats") + " (" + ulEmpty.children.length + ")"));
+          ed.appendChild(ulEmpty);
+          ed.open = !!emptyOpen[ek] || (!!act && ulEmpty.querySelector("form") !== null) || confirm.indexOf("delheat:") === 0 && d.heats.some(function (h) { return confirm === "delheat:" + h.id && !h.n; });
+          ed.addEventListener("toggle", function () { emptyOpen[ek] = ed.open; });
+          dv.appendChild(ed);
+        }
+        box.appendChild(dv);
       });
       var ad = el("div", "adm-div2"); ad.appendChild(small("Add division", "ghost small", function () { act = { k: "adddiv", key: "adddiv" }; confirm = ""; draw(); }));
       if (act && act.k === "adddiv") ad.appendChild(nameForm("New division name", "", "New division name", function (v) {

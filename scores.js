@@ -20,7 +20,9 @@
       var have = {}, out = [];
       (fbMeets || []).forEach(function (m) { have[m.date] = true; out.push(m._v = Object.assign(m._v || {}, { key: m.id, id: m.id, dateISO: m.date, title: m.title || "Club meet", beach: m.beach || "", status: m.status })); });
       out.sort(byDate); meets = out;
+      meets.forEach(function (m) { if (m.status !== "closed") load(m); }); // an open meet only shows once it has scores, so we need to look
     }
+    function shown() { return meets.filter(function (m) { return m.status === "closed" || (m.divisions && m.divisions.length); }); }
     // Opening a meet loads it: a closed meet is one saved document, an open one is followed live.
     function load(m) {
       if (m.divisions || m.loading || m.failed) return;
@@ -36,16 +38,17 @@
         });
       }
     }
-    function redraw(m) { if (st.meet === m.dateISO) draw(); }
+    function redraw() { draw(); }
     function draw() {
       host.textContent = "";
-      if (!meets.length) return showMessage(host, "No results posted yet.");
+      var list = shown();
+      if (!list.length) return showMessage(host, meets.some(function (x) { return !x.divisions && !x.failed; }) ? "Loading results…" : "No results posted yet.");
       var m = null, i;
-      for (i = 0; i < meets.length; i++) if (meets[i].dateISO === st.meet) m = meets[i];
-      if (!m) { m = meets[0]; st.meet = m.dateISO; st.div = ""; st.heat = ""; }
+      for (i = 0; i < list.length; i++) if (list[i].dateISO === st.meet) m = list[i];
+      if (!m) { m = list[0]; st.meet = m.dateISO; st.div = ""; st.heat = ""; }
       var box = el("section", "panel");
       box.appendChild(el("p", "level", "Meet"));
-      box.appendChild(tabRow(meets.map(function (x) { return { id: x.dateISO, label: x.title, sub: shortDate(x.dateISO) }; }), st.meet, "Meets",
+      box.appendChild(tabRow(list.map(function (x) { return { id: x.dateISO, label: x.title, sub: shortDate(x.dateISO) }; }), st.meet, "Meets",
         function (id) { st.meet = id; st.div = ""; st.heat = ""; draw(); }));
       box.appendChild(el("p", "when", [fmtDate(m.dateISO), m.beach].filter(Boolean).join(" · ")));
       if (!m.divisions) {
