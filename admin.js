@@ -79,17 +79,16 @@
     bar.appendChild(who); bar.appendChild(out); host.appendChild(bar);
     var guide = el("details", "panel adm-guide"), tabs = el("div"), hint = el("p", "hint adm-tabhint"), view = el("div", "stack");
     host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
-    var TAB_HINTS = { signups: "Sign-ups: who is coming. Add, move or remove riders here, then tap Create heats.", meets: "Meets: the heats and divisions of each meet. Close a meet when it is over to publish its results.",
+    var TAB_HINTS = { signups: "1. Check the list below. 2. Tap Add rider for anyone who shows up at the beach. 3. Tap Create heats.", meets: "Meets: the heats and divisions of each meet. Close a meet when it is over to publish its results.",
       news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page.", old: "Old results: add the past meets that were scored on paper." };
     function drawGuide() { // a plain checklist for the day of a meet (text only, nothing to tap)
       guide.textContent = ""; guide.appendChild(el("summary", null, "Day-of checklist"));
       var ol = el("ol", "adm-steps");
-      ["Check who signed up (Sign-ups tab).",
-       "Add anyone who shows up at the beach, then create the heats (Sign-ups tab).",
-       "Look over the heat board. Fix names or move riders if needed (Meets tab).",
+      ["Sign-ups tab: check the list, add anyone who shows up at the beach, then tap Create heats.",
+       "Meets tab: look over the heat board. Fix names or move riders if needed.",
        "Each judge opens the Judges page on their own phone and logs in. Judge 1 first.",
        "During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.",
-       "When everything is done, close the meet to publish the results (Meets tab)."
+       "When everything is done, close the meet (Meets tab) to publish the results."
       ].forEach(function (t) { ol.appendChild(el("li", null, t)); });
       guide.appendChild(ol);
     }
@@ -157,7 +156,7 @@
       }));
       menu.open = confirm === "delall"; tools.appendChild(menu); top.appendChild(tools); head.appendChild(top);
       if (snote) { var sn = el("p", "jnote" + (sbad ? " bad" : ""), snote); sn.setAttribute("role", "status"); head.appendChild(sn); }
-      if (!list.length) head.appendChild(el("p", "hint", "No sign-ups yet. They show here as soon as someone signs up on the Home page. People who sign up at the beach can be added with Add rider."));
+      if (!list.length) head.appendChild(el("p", "hint", "No riders yet. Sign-ups from the Home page appear here by themselves."));
       view.appendChild(head);
       if (walkinOpen) view.appendChild(walkinForm());
       if (planOpen) view.appendChild(planPanel(list));
@@ -187,7 +186,7 @@
       var li = el("li", "adm-rli"), line = el("div", "adm-rider"), same = twice[nname(s.name)] || [];
       line.appendChild(el("span", "adm-name", s.name));
       if (same.length > 1) line.appendChild(el("span", "adm-flag", "Signed up " + same.length + " times: " + same.join(", ")));
-      if (s.walkin) line.appendChild(el("span", "adm-tag", "added by you"));
+      if (s.walkin) line.appendChild(el("span", "adm-tag", "added by hand"));
       var more = el("details", "adm-more"), dl = el("dl", "adm-dl"), id = s.id; more.open = confirm === id;
       more.appendChild(el("summary", null, "Details"));
       [["Email", s.email], ["Phone", s.phone], ["Notes", s.notes], ["Signed up", stamp(s.created)]].forEach(function (r) { dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1] || "none")); });
@@ -209,7 +208,7 @@
     }
     function walkinForm() {
       var c = el("section", "panel"), f = el("form", "stack"); f.noValidate = true;
-      c.appendChild(el("h3", "heat-title", "Add a rider")); c.appendChild(el("p", "sub", "For people who sign up at the beach. They are added to the sign-up list for this meet."));
+      c.appendChild(el("h3", "heat-title", "Add a rider")); c.appendChild(el("p", "sub", "For people who show up at the beach. They join the same list as the website sign-ups, and Create heats uses the whole list."));
       var w1 = el("div", "field"), l1 = el("label", null, "Rider name"), i1 = el("input"); i1.type = "text"; i1.autocomplete = "off"; w1.appendChild(l1); w1.appendChild(i1);
       var w2 = el("div", "field"), l2 = el("label", null, "Division"), sel = el("select"); allDivisions(signups).forEach(function (d) { var o = el("option", null, d); o.value = d; sel.appendChild(o); }); w2.appendChild(l2); w2.appendChild(sel);
       var row = el("div", "row"), ok = el("button", null, "Add rider"); ok.type = "submit"; row.appendChild(ok); row.appendChild(btn("Close", "ghost", function () { walkinOpen = false; draw(); }));
@@ -269,8 +268,8 @@
     function planPanel(list) {
       var c = el("section", "panel adm-plan"), existing = planTarget !== "new" ? planHeats : null;
       c.appendChild(el("h3", "heat-title", "Create heats"));
-      c.appendChild(el("p", "sub", "Every division gets all its rounds. Choose where the riders start; Automatic picks the first round the numbers need, and empty rounds are there if you need them later. Run this again after adding late riders: divisions that have not started are rebuilt, and started ones are never touched."));
-      var ctl = el("div", "jrow adm-ctl"), ts = el("select"), o1 = el("option", null, "A new meet (from the Sign-up page details)"), ss = el("select");
+      c.appendChild(el("p", "sub", "Builds the heats from the " + list.length + (list.length === 1 ? " rider" : " riders") + " in the list below, shuffled. Every division gets all its rounds. Choose where the riders start; Automatic picks the first round the numbers need. If you add more riders later, run this again: divisions that have not started are rebuilt, and started ones are never touched."));
+      var ctl = el("div", "jrow adm-ctl"), ts = el("select"), o1 = el("option", null, "Put the heats in: a new meet (from the Sign-up page details)"), ss = el("select");
       ts.setAttribute("aria-label", "Meet to put the heats in"); o1.value = "new"; ts.appendChild(o1);
       (meetsList || []).filter(function (m) { return m.status !== "closed"; }).forEach(function (m) { var o = el("option", null, "Add to: " + m.title + " · " + U.fmtDate(m.date)); o.value = m.id; ts.appendChild(o); });
       if (!planTarget || !Array.prototype.some.call(ts.options, function (o) { return o.value === planTarget; })) planTarget = ts.options.length > 1 ? ts.options[1].value : "new";
@@ -292,7 +291,7 @@
         if (!d.n && !sk.ids.length && planTarget === "new") return;
         var row = el("div", "adm-prev"), line = el("div", "adm-prevtop"), note = "";
         line.appendChild(el("strong", null, d.division + " · " + d.n + (d.n === 1 ? " rider" : " riders")));
-        if (sk.busy) { line.appendChild(el("span", "adm-tag", "Started: left as it is")); note = "A heat is live or finished, or has scores. Add late riders on the Meets tab."; }
+        if (sk.busy) { line.appendChild(el("span", "adm-tag", "Started: left as it is")); note = "A heat is live or finished, or has scores. Add riders to that division on the Meets tab."; }
         else {
           var fs = el("select", "adm-fmt"); fs.setAttribute("aria-label", "Format for " + d.division);
           FORMATS.forEach(function (f) { var o = el("option", null, f[1]); o.value = f[0]; fs.appendChild(o); }); fs.value = planFmt[d.division] || "auto";
@@ -513,7 +512,7 @@
         var total = d.heats.reduce(function (a, h) { return a + h.n; }, 0), dv = el("div", "adm-div2" + (total ? "" : " empty")), t = el("div", "adm-divhead");
         t.appendChild(el("strong", "adm-dname", d.name + (total ? " · " + total + (total === 1 ? " rider" : " riders") : ""))); t.lastChild.style.flex = "1";
         var key = "div:" + d.name;
-        t.appendChild(small("Add late rider", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
+        t.appendChild(small("Add rider to division", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
         t.appendChild(moreMenu(confirm === "deldiv:" + d.name, [
           small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }),
           small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }),
@@ -531,7 +530,7 @@
             if (d.heats.some(function (x) { return x.name.toLowerCase() === v.toLowerCase(); })) return fail("This division already has a heat with that name.");
             run("Adding…", F.addHeat(m.id, d.name, d.di, v, d.heats.reduce(function (a, x) { return Math.max(a, x.hi); }, 0) + 1));
           }));
-          if (act.k === "walkin") dv.appendChild(nameForm("Rider name", "", "Rider name (walk-in)", function (v) {
+          if (act.k === "walkin") dv.appendChild(nameForm("Rider name", "", "Rider name", function (v) {
             // goes to the first-round heat with the most room
             var low = startRound(d.heats);
             var cands = d.heats.filter(function (h) { return roundOf(h.name) === low && h.status !== "closed"; });
@@ -550,7 +549,7 @@
           line.appendChild(el("small", "adm-n", info));
           if (roundOf(h.name) === lowRound && h.n > 0 && h.n < heatSize && h.status === "") line.appendChild(el("span", "adm-spots", (heatSize - h.n) + (heatSize - h.n === 1 ? " spot open" : " spots open")));
           if (h.n > 6) line.appendChild(el("span", "adm-flag", "Crowded"));
-          line.appendChild(small("Add rider", "ghost small", function () { act = { k: "addrider", key: hk }; confirm = ""; draw(); }));
+          line.appendChild(small("Add here", "ghost small", function () { act = { k: "addrider", key: hk }; confirm = ""; draw(); }));
           line.appendChild(moreMenu(confirm === "delheat:" + h.id, [
             small("Rename", "ghost small", function () { act = { k: "renheat", key: hk }; confirm = ""; draw(); }),
             tap(h.n ? "Delete (" + h.n + ")" : "Delete", "delheat:" + h.id, function () {
