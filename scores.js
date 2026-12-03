@@ -511,7 +511,7 @@
           for (var q = 1; q <= 4; q++) dots.appendChild(el("i", seen && seen.indexOf(q) >= 0 ? "on" + (q === seat ? " me" : "") : ""));
           ch.appendChild(dots);
           var got = solo ? 4 : (s.n && s.n[i] ? s.n[i] : (mineHere ? 1 : 0)); // a solo test pretends all 4 judges scored
-          ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? "avg " + score(s.avg[i]) + " · " + got + " of 4" : (mineHere ? got + " of 4 in" : (seen ? seen.length : 0) + " of 4 in. Waiting on you")));
+          ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? (!solo && s.fin && s.fin[i] === "set" ? "final set by Judge 1: " + score(s.avg[i]) : "avg " + score(s.avg[i]) + " · " + got + " of 4") : (mineHere ? got + " of 4 in" : (seen ? seen.length : 0) + " of 4 in. Waiting on you")));
         }
         if (!ro && mineHere) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; pad = String(s.waves[i]); renderHeat(); });
         chips.appendChild(ch);
@@ -529,7 +529,7 @@
             if (!on) { confirmWave = key; return renderHeat(); }
             var vals = [], q; for (q = 1; q <= 4; q++) { var v = parseFloat(((raw["j" + q] || {})[s.id] || [])[i]); if (isFinite(v)) vals.push(v); }
             if (!vals.length) { confirmWave = ""; return renderHeat(); }
-            confirmWave = ""; setAllJudges(s, i, Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length * 100) / 100);
+            confirmWave = ""; setAllJudges(s, i, -2);
           }));
           c.appendChild(row);
         })(cw);
@@ -572,6 +572,7 @@
       row.appendChild(btn("Cancel", "ghost", function () { editing = null; pad = ""; renderHeat(); }));
       if (isEdit) {
         row.appendChild(btn("Delete wave", "ghost danger", function () { var arr = s.waves.slice(); arr.splice(ed.i, 1); setUndo(s, "Deleted wave " + (ed.i + 1) + " for " + s.name + "."); saveWaves(s, arr, ""); }));
+        if (isHead() && !solo && s.fin && s.fin[ed.i] === "set") row.appendChild(btn("Use the judges' average again", "ghost small", function () { setAllJudges(s, ed.i, null); }));
         if (isHead()) row.appendChild(btn("Use my score as the final score", "ghost small", function () { var n = parseScore(pad); if (n === null) { note = "Type a score first."; noteBad = true; return renderHeat(); } setAllJudges(s, ed.i, n); }));
       }
       wrap.appendChild(row); sync(); return wrap;

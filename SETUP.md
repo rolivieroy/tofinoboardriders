@@ -73,3 +73,6 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 
 ## Changing a score after the heat is over
 Judge 1 can still fix a score in a finished heat. If that changes who is in the top 2, a yellow notice appears ("This changes who moves up") with one button, **Update next round**, which swaps the riders in the next round. It does not swap anyone if the next heat has already started (the notice says so; fix it in Admin). Riders moved up before this update carry no marker, so only newly moved riders can be swapped out.
+
+## Scores changed after a wave was counted
+"Count the N scores in" now keeps following the judges: if a judge changes a score later, or the missing judge scores, the wave updates. A number Judge 1 typed with "Use my score as the final score" stays fixed on purpose; the wave says "final set by Judge 1", and tapping it shows **Use the judges' average again**.

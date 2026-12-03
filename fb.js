@@ -32,13 +32,14 @@
         var o = ov[k], official = null;
         if (typeof o === "number" && o >= 0) official = r2(o);
         else if (o === -1) official = null;
+        else if (o === -2 && cnt >= 1) official = r2(sum / cnt); // Judge 1 chose to count the scores that are in; later changes still update it
         else if (cnt >= min) official = r2(sum / cnt);
         avg.push(official); n.push(cnt);
         if (official !== null) { waves.push(official); j.push(row); }
       }
       var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null };
       if (anyJ) s.j = j;
-      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
+      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
     });
     T.scoreHeat(out);
