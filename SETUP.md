@@ -66,7 +66,7 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 - Scores typed with no signal wait on the phone and are sent when the signal returns. The dot at the top says "Not saved yet (N). Keep this page open" until they are sent.
 - A wave counts only when all 4 judges have scored it. If a judge is missing, Judge 1 taps **Count the N scores in** (twice, with a warning) to use the average of the scores that are in.
 - Judge 1 sees which judges are connected ("All 4 judges connected" / "Not connected: judge 3").
-- Admin: **Safe mode** (top right) switches off delete buttons during a meet. Closing a meet warns about heats never run or riders without scores. **Results PDF** on a closed meet opens the print dialog (choose Save as PDF). Reopen asks for a second tap.
+- Admin: Closing a meet warns about heats never run or riders without scores. **Results PDF** on a closed meet opens the print dialog (choose Save as PDF). Reopen asks for a second tap.
 - Solo testing is only on the Judges page when the address ends in `?solo=1`.
 - Rule for the day: do not move riders in a heat while it is live.
 - The Old results import and Apps Script leftovers were removed.

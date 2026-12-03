@@ -54,15 +54,11 @@
   function app() {
     host.textContent = "";
     var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "";
-    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "", safe = false;
-    try { safe = localStorage.getItem("tbc:safe") === "1"; } catch (e) {}
+    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "";
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
     });
-    var safeBtn = btn("", "ghost small", function () { safe = !safe; try { localStorage.setItem("tbc:safe", safe ? "1" : "0"); } catch (e) {} paintSafe(); draw(); });
-    function paintSafe() { safeBtn.textContent = "Safe mode: " + (safe ? "On" : "Off"); safeBtn.title = "On: delete buttons are switched off while a meet is running"; safeBtn.classList.toggle("on", safe); }
-    paintSafe();
-    bar.appendChild(who); bar.appendChild(safeBtn); bar.appendChild(out); host.appendChild(bar);
+    bar.appendChild(who); bar.appendChild(out); host.appendChild(bar);
     var guide = el("details", "panel adm-guide"), tabs = el("div"), hint = el("p", "hint adm-tabhint"), view = el("div", "stack");
     host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
     var TAB_HINTS = { signups: "1. Check the list below. 2. Tap Add rider for anyone who shows up at the beach. 3. Tap Create heats.", meets: "Meets: the heats and divisions of each meet. Do not move riders in a heat while it is live. Close a meet when it is over to publish its results.",
@@ -375,7 +371,6 @@
     function moreMenu(open, items) { var d = el("details", "adm-menu"); d.open = open; d.appendChild(el("summary", null, "More")); items.forEach(function (b) { d.appendChild(b); }); return d; }
     function small(label, cls, fn) { var b = btn(label, cls || "ghost small", fn); b.disabled = busy; return b; }
     function tap(label, key, fn) { // a button that needs a second tap
-      if (safe && /^(delall|emptyall|deldiv:|delheat:)/.test(key)) { var lk = btn(label + " (locked)", "ghost small danger", function () {}); lk.disabled = true; lk.title = "Safe mode is on"; return lk; }
       var on = confirm === key, b = btn(on ? "Tap again to confirm" : label, "ghost small danger", function () { if (!on) { confirm = key; act = null; return draw(); } confirm = ""; fn(); });
       b.disabled = busy; return b;
     }
@@ -441,7 +436,7 @@
           row.appendChild(small("Results PDF", "ghost small", function () { printResults(m); }));
           row.appendChild(tap("Reopen", "reopen:" + m.id, function () { run("Reopening…", F.reopenMeet(m.id)); }));
         }
-        var dm = small("Delete meet", "ghost small danger", function () { delId = delId === m.id ? "" : m.id; editId = ""; draw(); }); if (safe) { dm.disabled = true; dm.textContent = "Delete meet (locked)"; } row.appendChild(dm);
+        row.appendChild(small("Delete meet", "ghost small danger", function () { delId = delId === m.id ? "" : m.id; editId = ""; draw(); }));
         c.appendChild(row);
         if (editId === m.id) c.appendChild(metaForm(m));
         if (delId === m.id) {
@@ -485,7 +480,7 @@
       var divs = [], idx = {};
       list.forEach(function (h) { var d = idx[h.division]; if (!d) { d = idx[h.division] = { name: h.division, di: h.di, heats: [] }; divs.push(d); } d.heats.push(h); });
       var redo = el("div", "jrow");
-      var rb = small(safe ? "Redo heat creation (locked)" : "Redo heat creation", "ghost small", function () { tab = "signups"; planOpen = true; walkinOpen = false; planTarget = m.id; planHeats = null; confirm = ""; draw(); window.scrollTo(0, 0); }); if (safe) rb.disabled = true; redo.appendChild(rb);
+      redo.appendChild(small("Redo heat creation", "ghost small", function () { tab = "signups"; planOpen = true; walkinOpen = false; planTarget = m.id; planHeats = null; confirm = ""; draw(); window.scrollTo(0, 0); }));
       var ridersAll = []; list.forEach(function (h) { if (h.status !== "closed") h.riders.forEach(function (r) { if (!r.scored) ridersAll.push({ heat: h.id, sid: r.sid }); }); });
       if (ridersAll.length) redo.appendChild(tap("Empty all heats (" + ridersAll.length + ")", "emptyall", function () {
         run("Emptying…", Promise.all(ridersAll.map(function (x) { return F.removeSurfer(m.id, x.heat, x.sid); })), function () { mnote = "Took " + ridersAll.length + " riders out of the heats. Riders who have scores were left in."; });
