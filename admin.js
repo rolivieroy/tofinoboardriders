@@ -337,6 +337,7 @@
       });
     }
     function bad(text) { var e = new Error(text); e.text = text; return e; }
+    function moreMenu(open, items) { var d = el("details", "adm-menu"); d.open = open; d.appendChild(el("summary", null, "More")); items.forEach(function (b) { d.appendChild(b); }); return d; }
     function small(label, cls, fn) { var b = btn(label, cls || "ghost small", fn); b.disabled = busy; return b; }
     function tap(label, key, fn) { // a button that needs a second tap
       var on = confirm === key, b = btn(on ? "Tap again to confirm" : label, "ghost small danger", function () { if (!on) { confirm = key; act = null; return draw(); } confirm = ""; fn(); });
@@ -448,16 +449,17 @@
         return (optCache[fromId] = fr);
       }
       divs.forEach(function (d) {
-        var dv = el("div", "adm-div2"), t = el("div", "adm-divhead"), total = d.heats.reduce(function (a, h) { return a + h.n; }, 0);
+        var total = d.heats.reduce(function (a, h) { return a + h.n; }, 0), dv = el("div", "adm-div2" + (total ? "" : " empty")), t = el("div", "adm-divhead");
         t.appendChild(el("strong", "adm-dname", d.name + (total ? " · " + total + (total === 1 ? " rider" : " riders") : ""))); t.lastChild.style.flex = "1";
         var key = "div:" + d.name;
         t.appendChild(small("Add walk-in", "ghost small", function () { act = { k: "walkin", key: key }; confirm = ""; draw(); }));
-        t.appendChild(small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }));
-        t.appendChild(small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }));
-        t.appendChild(tap("Delete division", "deldiv:" + d.name, function () {
-          if (divs.length < 2) return fail("A meet needs at least one division.");
-          run("Deleting…", F.deleteHeats(m.id, d.heats.map(function (h) { return h.id; })));
-        }));
+        t.appendChild(moreMenu(confirm === "deldiv:" + d.name, [
+          small("Rename", "ghost small", function () { act = { k: "rendiv", key: key }; confirm = ""; draw(); }),
+          small("Add heat", "ghost small", function () { act = { k: "addheat", key: key }; confirm = ""; draw(); }),
+          tap("Delete division", "deldiv:" + d.name, function () {
+            if (divs.length < 2) return fail("A meet needs at least one division.");
+            run("Deleting…", F.deleteHeats(m.id, d.heats.map(function (h) { return h.id; })));
+          })]));
         dv.appendChild(t);
         if (act && act.key === key) {
           if (act.k === "rendiv") dv.appendChild(nameForm("New division name", d.name, "", function (v) {
@@ -481,18 +483,19 @@
         var ul = el("ul", "adm-heatlist");
         var lowRound = Math.min.apply(null, d.heats.map(function (h) { return roundOf(h.name); }));
         d.heats.forEach(function (h) {
-          var li = el("li", "adm-heat"), line = el("div", "adm-rider"), hk = "heat:" + h.id;
+          var li = el("li", "adm-heat" + (h.n ? "" : " empty")), line = el("div", "adm-rider"), hk = "heat:" + h.id;
           line.appendChild(el("span", "adm-name", h.name));
           var info = h.n + (h.n === 1 ? " rider" : " riders") + (h.status === "live" ? " · live" : h.status === "complete" ? " · finished" : h.status === "closed" ? " · closed" : "");
           line.appendChild(el("small", "adm-n", info));
           if (roundOf(h.name) === lowRound && h.n > 0 && h.n < heatSize && h.status === "") line.appendChild(el("span", "adm-spots", (heatSize - h.n) + (heatSize - h.n === 1 ? " spot open" : " spots open")));
           if (h.n > 6) line.appendChild(el("span", "adm-flag", "Crowded"));
           line.appendChild(small("Add rider", "ghost small", function () { act = { k: "addrider", key: hk }; confirm = ""; draw(); }));
-          line.appendChild(small("Rename", "ghost small", function () { act = { k: "renheat", key: hk }; confirm = ""; draw(); }));
-          line.appendChild(tap(h.n ? "Delete (" + h.n + ")" : "Delete", "delheat:" + h.id, function () {
-            if (d.heats.length < 2) return fail("A division needs at least one heat. Delete the division instead.");
-            run("Deleting…", F.deleteHeat(m.id, h.id));
-          }));
+          line.appendChild(moreMenu(confirm === "delheat:" + h.id, [
+            small("Rename", "ghost small", function () { act = { k: "renheat", key: hk }; confirm = ""; draw(); }),
+            tap(h.n ? "Delete (" + h.n + ")" : "Delete", "delheat:" + h.id, function () {
+              if (d.heats.length < 2) return fail("A division needs at least one heat. Delete the division instead.");
+              run("Deleting…", F.deleteHeat(m.id, h.id));
+            })]));
           li.appendChild(line);
           if (h.riders.length) {
             var chips = el("div", "adm-chips2");

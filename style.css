@@ -280,3 +280,11 @@ a[hidden] { display: none !important; }
 .adm-roster details, .adm-head details { border: 0; padding: 0; margin: 0; background: none; }
 .adm-roster .adm-rider { gap: 6px 10px; }
 .adm-roster .adm-riders { gap: 2px; }
+.adm-div2.empty { padding-top: 6px; }
+.adm-div2.empty .adm-divhead { margin-bottom: 2px; }
+.adm-div2.empty .adm-dname { font-size: 1rem; opacity: 0.75; }
+.adm-heat.empty { padding: 4px 8px; min-height: 48px; opacity: 0.75; border: 1px dashed var(--line); }
+.adm-heat.empty .adm-name { font-weight: 500; flex: 0 1 auto; min-width: 0; }
+.adm-heats .adm-menu summary { min-height: 34px; padding: 4px 12px; }
+.adm-heats .adm-divhead button, .adm-heats .adm-rider button { min-height: 34px; }
+.adm-heats details { border: 0; padding: 0; margin: 0; background: none; }
