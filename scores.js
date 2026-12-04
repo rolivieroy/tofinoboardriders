@@ -694,7 +694,9 @@
         }));
       }
       if (isHead() && (heat.status === "complete" || heat.status === "closed")) { // one tap to the next heat that has riders and has not started
-        var vs = views(), idx = -1, nx = null, q;
+        // the whole meet runs a round at a time: all quarter-finals (every division), then all semi-finals, then all finals
+        var rk = function (n) { n = String(n || "").toLowerCase(); return /round (1|of)/.test(n) ? 0 : /quarter/.test(n) ? 1 : /semi/.test(n) ? 2 : /final/.test(n) ? 3 : 9; };
+        var vs = views().sort(function (a, b) { return (rk(a.heat) - rk(b.heat)) || (a.di - b.di) || (a.hi - b.hi); }), idx = -1, nx = null, q;
         for (q = 0; q < vs.length; q++) if (vs[q].id === heat.id) idx = q;
         for (q = idx + 1; q < vs.length; q++) if (vs[q].surfers.length && !vs[q].status) { nx = vs[q]; break; }
         if (nx) { var nb2 = btn("Next up: " + nx.division + " · " + nx.heat + "  →", "padsend", function () { pick.div = nx.division; pick.heat = nx.id; editing = null; pad = ""; confirmClose = false; draw(); }); box.appendChild(nb2); }
