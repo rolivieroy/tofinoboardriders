@@ -48,7 +48,8 @@
     $("evTitle").textContent = meet.title || "Club meet";
     $("evDate").textContent = meet.date ? fmtDate(meet.date) : "Date to be announced";
     $("evBeach").textContent = meet.beach || "Beach to be announced";
-    $("evTime").textContent = meet.time || "9:00 am";
+    $("evTime").textContent = meet.date ? (meet.time || "9:00 am") : "Time to be announced";
+    if ($("closedText")) $("closedText").textContent = meet.date ? "Sign-up is on the beach at the start time above. Check Instagram for updates." : "Date to be announced. Check Instagram for updates.";
     $("evNote").textContent = meet.note || "";
     $("evNote").hidden = !meet.note;
     if ($("homeSignup")) $("homeSignup").hidden = !meet.signupOpen;
