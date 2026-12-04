@@ -90,3 +90,14 @@ On the Judges page (Judge 1 or Solo), **+ Round of 16 heat** shows a list of Rou
 
 ## Live page shows open meets only
 The Live page only shows meets that are still open (live heats and the latest finished heats). When a meet is closed it disappears from Live and lives in Past results. With no open meet, Live says so and links to Past results.
+
+## Test meet (for practice, never public)
+
+Open the Admin page with `?test=1` on the end of the address (for example `admin.html?test=1`). A **Test meet** box appears at the top of the Sign-ups tab.
+
+1. Pick a size: 6 per division (48 riders), 12 per division (96 riders) or 24 per division (192 riders, full quarter-finals).
+2. Tap **Create test meet**. It makes a meet called "TEST meet", adds made-up riders to all 8 divisions and builds the heats.
+3. Open the Judge page with `?solo=1`, log in as Solo and run the meet. **Auto-score this heat (test)** fills in random scores for the whole heat.
+4. When you are done, tap **Delete TEST meet** (twice to confirm). It removes the meet, its heats and its made-up riders.
+
+A test meet never shows on the public Live or Results pages, and it does not turn the Live tab red. No firestore.rules change is needed.

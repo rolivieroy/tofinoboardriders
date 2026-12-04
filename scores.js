@@ -76,7 +76,7 @@
       if (h.status !== "placings") box.appendChild(el("p", "legend", "Best two waves (highlighted) are added for the heat score."));
       host.appendChild(box);
     }
-    F.listenMeets({}, function (list, err) {
+    F.listenMeets({ hideTest: true }, function (list, err) {
       if (err && !fbMeets) { fbMeets = []; }
       else if (list) fbMeets = list;
       merge(); draw();
@@ -155,7 +155,7 @@
       if (b) t.appendChild(b);
       c.appendChild(t); c.appendChild(heatList(h, open)); return c;
     }
-    F.listenMeets({ onlyOpen: true, limit: 8 }, function (list, err) { errored = !!err; if (list) meets = list.filter(function (x) { return x.status !== "closed"; }); draw(); });
+    F.listenMeets({ onlyOpen: true, limit: 8, hideTest: true }, function (list, err) { errored = !!err; if (list) meets = list.filter(function (x) { return x.status !== "closed"; }); draw(); });
   })();
 
   /* ---------- Score entry ---------- */
@@ -685,6 +685,13 @@
           seg.appendChild(sb);
         });
         box.appendChild(seg);
+      }
+      var tm = meetById(pick.meet);
+      if (solo && tm && tm.test && !closed && heat.surfers.length) { // testing only: random scores for the whole heat
+        box.appendChild(btn("Auto-score this heat (test)", "ghost small", function () {
+          var map = {}; heat.surfers.forEach(function (sv) { map[sv.id] = [1, 2, 3].map(function () { return Math.round((2 + Math.random() * 7.5) * 10) / 10; }); });
+          editing = null; track(F.autoScore(pick.meet, pick.heat, map));
+        }));
       }
       if (isHead() && (heat.status === "complete" || heat.status === "closed")) { // one tap to the next heat that has riders and has not started
         var vs = views(), idx = -1, nx = null, q;

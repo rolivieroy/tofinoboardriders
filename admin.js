@@ -111,8 +111,49 @@
     }
     function snoteSet(text, badFlag) { snote = text; sbad = !!badFlag; draw(); }
 
+    /* testing tool: only when the Admin address ends in ?test=1 */
+    var TEST_ON = /[?&]test=1\b/.test(location.search), testSize = 12;
+    var T_FIRST = "Kai Mia Leo Zoe Finn Ava Noah Ivy Jude Nora Owen Luna Eli Maya Theo Ruby Max Cleo Ben Aria Sam Esme Jack Tess Ryan Nell Cole Skye Dean Wren Luke Isla Reid Hana Gus Lola Seth Faye Hugo Alma Dane Remi Cruz Neve Jett Bree Knox Tori Ford Dara Rhys Lena Pax Kira Zane Orla Beau Sage Ty Lux".split(" ");
+    var T_LAST = "Rivers Stone Hale Cross Marsh Reed Brook Voss Lane Ford Wells Park Frost Shaw Cole Quinn Bell Ross Wade Pike Dunn Hart Moss Blake Grant Ellis Finch Neal Page Cruz Webb Lowe Rowe Tate Burns Cook Hayes Nash Pratt Snow Vale".split(" ");
+    function testNames(n) {
+      var all = []; T_FIRST.forEach(function (f) { T_LAST.forEach(function (l) { all.push(f + " " + l); }); });
+      return shuffled(all, Math.floor(Math.random() * 1e9) + 1).slice(0, n);
+    }
+    function testPanel() {
+      var c = el("section", "panel adm-test"); c.appendChild(el("h3", "heat-title", "Test meet (testing only)"));
+      c.appendChild(el("p", "sub", "Makes a meet called TEST with made-up riders in every division and builds the heats. It is hidden from the public Live and Results pages. On the Judge page, log in as Solo (add ?solo=1) to run it; the Auto-score button fills in random scores."));
+      var w = el("div", "field"), l = el("label", null, "Riders per division"), sel = el("select");
+      [[6, "Small: 6 per division (48 riders)"], [12, "Realistic: 12 per division (96 riders)"], [24, "Full quarter-finals: 24 per division (192 riders)"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (+o[0] === testSize) op.selected = true; sel.appendChild(op); });
+      sel.addEventListener("change", function () { testSize = parseInt(sel.value, 10); }); w.appendChild(l); w.appendChild(sel); c.appendChild(w);
+      var row = el("div", "jrow");
+      var go = btn("Create test meet", "", function () {
+        var d = new Date(), pad2 = function (x) { return (x < 10 ? "0" : "") + x; }, iso = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+        var title = "TEST meet " + pad2(d.getHours()) + pad2(d.getMinutes()), rows = [], now = Date.now();
+        T.DIVISIONS.forEach(function (dn) { testNames(testSize).forEach(function (nm, i) { rows.push({ meet: title, name: nm, division: dn, email: "test@example.com", phone: "", notes: "Test rider", created: now + rows.length, test: true }); }); });
+        busy = true; snoteSet("Creating the test meet…", false);
+        var mid = "";
+        F.createEmptyMeet({ title: title, date: iso, beach: "Test", test: true }).then(function (id) { mid = id; return F.addTestSignups(rows); }).then(function () {
+          var plan = buildPlan(rows, heatSize, planSeed, null, {}); return F.createHeats(mid, plan, []);
+        }).then(function () { busy = false; tab = "meets"; manage = ""; mnote = "Test meet built with " + rows.length + " made-up riders."; mbad = false; setManage(mid); })
+          .catch(function (e) { busy = false; snoteSet((e && e.text) || msg(e), true); });
+      }); go.disabled = busy; row.appendChild(go); c.appendChild(row);
+      (meetsList || []).filter(function (m) { return m.test; }).forEach(function (m) {
+        var r = el("div", "jrow"); r.appendChild(el("span", "hint", m.title));
+        r.appendChild(tap("Delete " + m.title, "deltest" + m.id, function () {
+          busy = true; snoteSet("Deleting " + m.title + "…", false);
+          once(m.id).then(function (map) { return F.deleteMeet(m.id, Object.keys(map || {})); })
+            .then(function () { return F.deleteSignups((signups || []).filter(function (x) { return x.meet === m.title; }).map(function (x) { return x.id; })); })
+            .then(function () { busy = false; if (manage === m.id) setManage(m.id); snoteSet("Deleted " + m.title + " and its riders.", false); })
+            .catch(function (e) { busy = false; snoteSet((e && e.text) || msg(e), true); });
+        }));
+        c.appendChild(r);
+      });
+      return c;
+    }
+
     function drawSignups() {
       if (!signups) return view.appendChild(U.loadingBox("Loading sign-ups…"));
+      if (TEST_ON) view.appendChild(testPanel());
       var ms = meets();
       if (ms.length && !ms.some(function (m) { return m.name === pickMeet; })) pickMeet = ms[0].name;
       var list = signups.filter(function (s) { return s.meet === pickMeet; });

@@ -249,7 +249,7 @@
       var parts = [col("meets")];
       if (opts.onlyOpen) parts.push(S.where("status", "==", "open"));
       stop = S.onSnapshot(S.query.apply(null, parts), function (snap) {
-        var list = snap.docs.map(withId).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+        var list = snap.docs.map(withId).filter(function (m) { return !(opts.hideTest && m.test); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
         cb(opts.limit ? list.slice(0, opts.limit) : list);
       }, function () { cb(null, true); });
     });
@@ -376,8 +376,9 @@
   F.updateSignup = ready(function (id, fields) { return S.updateDoc(ref("signups", id), fields); });
   F.addWalkin = ready(function (data) { return S.setDoc(ref("signups", newId()), data); });
   F.createEmptyMeet = ready(function (info) {
-    var id = newId();
-    return S.setDoc(ref("meets", id), { title: info.title, date: info.date, beach: info.beach || "", status: "open", live: false, created: Date.now() }).then(function () { return id; });
+    var id = newId(), doc = { title: info.title, date: info.date, beach: info.beach || "", status: "open", live: false, created: Date.now() };
+    if (info.test) doc.test = true; // a testing meet: hidden from the public Live and Results pages
+    return S.setDoc(ref("meets", id), doc).then(function () { return id; });
   });
   // plan = [{ division, di, heats: [{ name, hi, riders: [name, ...] }] }]; removeIds = empty heats being replaced
   F.createHeats = ready(function (meetId, plan, removeIds) {
@@ -400,14 +401,26 @@
     return b.commit();
   });
   T.dateOk = dateOk;
+  /* ---------- testing tools (Admin address ending in ?test=1) ---------- */
+  F.addTestSignups = ready(function (rows) { // made-up sign-ups, one batch
+    var b = S.writeBatch(db); rows.forEach(function (r) { b.set(ref("signups", newId()), r); }); return b.commit();
+  });
+  F.autoScore = ready(function (meetId, heatId, map) { // Solo testing: random waves for every rider; map = { riderId: [scores] }
+    var a = {}, o = {}; Object.keys(map).forEach(function (sid) { a["j1." + sid] = map[sid]; o["ov." + sid] = map[sid]; });
+    var r = ref("meets", meetId, "heats", heatId);
+    return S.updateDoc(r, a).then(function () { return S.updateDoc(r, o); });
+  });
+  F.deleteSignups = ready(function (ids) {
+    var b = S.writeBatch(db); ids.forEach(function (id) { b.delete(ref("signups", id)); }); return b.commit();
+  });
 
   /* ---------- the Live menu tab, for pages that do not load the database library ---------- */
   // One small request: is any meet marked live? (Allowed by the rules because meets are public.)
   T.anyLive = function () {
     if (!T.configured) return Promise.resolve(false);
     var url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(cfg.projectId) + "/databases/(default)/documents:runQuery?key=" + encodeURIComponent(cfg.apiKey);
-    var body = { structuredQuery: { from: [{ collectionId: "meets" }], where: { fieldFilter: { field: { fieldPath: "live" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 1 } };
+    var body = { structuredQuery: { from: [{ collectionId: "meets" }], where: { fieldFilter: { field: { fieldPath: "live" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 10 } };
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); }).then(function (d) { return Array.isArray(d) && d.some(function (x) { return x.document; }); });
+      .then(function (r) { return r.json(); }).then(function (d) { return Array.isArray(d) && d.some(function (x) { return x.document && !(x.document.fields && x.document.fields.test); }); });
   };
 })();
