@@ -23,7 +23,8 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .hero { background: var(--hero-bg); color: var(--hero-fg); padding-block: 1.25rem 1.75rem; }
 .hero .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 1.5rem; }
 .hero .top .eyebrow { color: var(--hero-muted); }
-.logo { display: block; height: 44px; width: auto; }
+.vests { display: flex; gap: 4px; }
+.vests i { display: block; width: 22px; height: 10px; border-radius: 2px; }
 .hero h1 { font-size: clamp(2.4rem, 9vw, 3.8rem); line-height: 0.98; margin-bottom: 1.1rem; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 24px; margin: 0 0 1.1rem; }
 .facts div { min-width: 0; }
