@@ -186,8 +186,8 @@ a[hidden] { display: none !important; }
 .homelink { color: inherit; text-decoration: none; }
 .homelink:hover { text-decoration: underline; }
 .hero .tagline { font-family: var(--font-display); font-size: clamp(1.25rem, 5vw, 1.9rem); text-transform: uppercase; letter-spacing: 0.04em; margin: -0.4rem 0 1rem; color: var(--vest); }
-.hero .lead { max-width: 38rem; margin: 0 0 1.25rem; color: var(--hero-fg); font-size: 1.05rem; }
-.hero .tagline2 { font-family: var(--font-display); font-size: clamp(1.05rem, 4vw, 1.4rem); text-transform: uppercase; letter-spacing: 0.06em; margin: -0.6rem 0 1rem; color: var(--hero-fg); }
+.hero .lead { max-width: 38rem; margin: 0 0 1.25rem; color: #2A6FDB; font-size: 1.05rem; }
+.hero .tagline2 { font-family: var(--font-display); font-size: clamp(1.1rem, 4.3vw, 1.65rem); text-transform: uppercase; letter-spacing: 0.04em; margin: -0.6rem 0 1rem; color: #D4402B; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 8px; background: var(--vest); color: #0D2230; font-weight: 600; text-decoration: none; border: 2px solid var(--vest); }
 .btn:hover { filter: brightness(1.06); }
 .btn.ghost-btn { background: transparent; color: inherit; border-color: currentColor; }
