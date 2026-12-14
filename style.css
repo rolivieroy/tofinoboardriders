@@ -367,3 +367,5 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 @keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .tabs a.islive::before { animation: none; } }
 .note-pend { color: var(--muted); font-size: 0.8rem; }
+
+.hero:not(.compact) h1, .hero:not(.compact) .tagline, .hero:not(.compact) .tagline2, .hero:not(.compact) .lead { text-align: center; margin-inline: auto; }
