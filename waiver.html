@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiver | Tofino Boardriders Club</title>
+<meta name="description" content="Sign the Tofino Boardriders Club participant waiver online, for adults or for a rider under 19.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero compact">
+  <div class="in">
+    <div class="top">
+      <p class="eyebrow"><a class="homelink" href="index.html">Tofino Boardriders Club</a></p>
+      <div class="vests" aria-hidden="true"><i style="background:#D4402B"></i><i style="background:#2A6FDB"></i><i style="background:#F5F5F5"></i><i style="background:#F2B134"></i></div>
+    </div>
+    <h1>Waiver</h1>
+  </div>
+</header>
+
+<nav class="in tabs" aria-label="Pages">
+  <a href="index.html">Home</a>
+  <a href="results.html">Past results</a>
+  <a href="waiver.html">Waiver</a>
+  <a href="live.html" hidden>Live</a>
+  <a href="judge.html">Judges</a>
+  <a href="https://www.instagram.com/tofinoboardridersclub" target="_blank" rel="noopener noreferrer">Instagram</a>
+</nav>
+
+<main class="in">
+  <section class="panel" id="waiver">
+    <p class="sub">Sign once for each meet. Riders under 19 need a parent or legal guardian to sign. Signing on paper at the beach is also fine.</p>
+    <p class="wv-meet"><strong>Meet:</strong> <span id="wvMeet">Loading…</span></p>
+    <form id="waiverForm" class="stack" novalidate>
+      <fieldset class="stack">
+        <legend>Who is signing?</legend>
+        <label class="check"><input type="radio" name="w-who" id="w-adult" value="adult" checked><span>I am 19 or older and I am the rider.</span></label>
+        <label class="check"><input type="radio" name="w-who" id="w-minor" value="minor"><span>The rider is under 19 and I am their parent or legal guardian.</span></label>
+      </fieldset>
+
+      <div id="wAdultBox" class="stack">
+        <div class="grid">
+          <div class="field"><label for="w-name">Rider's full name <span class="hint">(as signed up)</span></label><input type="text" id="w-name" autocomplete="name"></div>
+          <div class="field"><label for="w-contact">Phone or email</label><input type="text" id="w-contact" autocomplete="email" inputmode="email"></div>
+        </div>
+      </div>
+
+      <div id="wMinorBox" class="stack" hidden>
+        <div class="grid">
+          <div class="field"><label for="w-parent">Your full name <span class="hint">(parent or legal guardian)</span></label><input type="text" id="w-parent" autocomplete="name"></div>
+          <div class="field"><label for="w-rel">Relationship to the rider</label><input type="text" id="w-rel" placeholder="Mother, father, guardian…"></div>
+          <div class="field"><label for="w-contact2">Your phone or email</label><input type="text" id="w-contact2" autocomplete="email" inputmode="email"></div>
+        </div>
+        <div class="stack" id="wKids"></div>
+        <div class="row"><button type="button" class="ghost small" id="wAddKid">Add another rider under 19</button></div>
+      </div>
+
+      <details class="wv-text" id="wvText" open>
+        <summary>Read the waiver</summary>
+        <div id="wvBody" class="stack"></div>
+      </details>
+
+      <label class="check"><input type="checkbox" id="w-read"><span id="wReadText">I have read and understood this waiver and I agree to it.</span></label>
+
+      <div class="field">
+        <label for="sigPad">Signature <span class="hint">(draw with your finger or mouse)</span></label>
+        <div class="sigpad"><canvas id="sigPad" width="640" height="220" aria-label="Signature box"></canvas></div>
+        <div class="row"><button type="button" class="ghost small" id="sigClear">Clear signature</button></div>
+      </div>
+
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" id="w-website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="err" id="waiverError" role="alert"></p>
+      <div class="row"><button type="submit" id="waiverBtn">Sign waiver</button></div>
+    </form>
+
+    <div id="waiverDone" class="stack" hidden tabindex="-1">
+      <h2>Waiver signed</h2>
+      <p class="sub" style="margin:0">Thank you. The club has your signed waiver. You do not need to sign again at the beach.</p>
+      <ul class="sum" id="waiverList"></ul>
+      <div class="row"><button type="button" class="ghost" id="waiverAgain">Sign for another rider</button></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="in">
+    <div class="foot-top">
+      <p class="foot-name">Tofino Boardriders Club</p>
+      <div class="vests" aria-hidden="true"><i style="background:#D4402B"></i><i style="background:#2A6FDB"></i><i style="background:#F5F5F5"></i><i style="background:#F2B134"></i></div>
+    </div>
+    <p class="foot-tag">Old school boardrider meets. Tofino, BC.</p>
+    <nav class="foot-nav" aria-label="Footer">
+      <a href="index.html">Home</a>
+      <a href="results.html">Past results</a>
+      <a href="waiver.html">Waiver</a>
+      <a href="newsletter.html">Newsletter</a>
+      <a href="https://www.instagram.com/tofinoboardridersclub" target="_blank" rel="noopener noreferrer">Instagram</a>
+    </nav>
+    <p class="foot-copy">© 2026 rolivieroy. All rights reserved.</p>
+    <div class="foot-bottom">
+      <p>Your details go only to the club organizers for running meets.</p>
+      <a class="admin-link" href="admin.html">Admin</a>
+    </div>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script src="fb.js"></script>
+<script src="scores.js"></script>
+</body>
+</html>

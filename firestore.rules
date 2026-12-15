@@ -58,6 +58,25 @@ service cloud.firestore {
       allow read, update: if isOrganizer();
       allow delete: if true;
     }
+    // waivers: anyone can add one (adult, or a parent for a rider under 19); only the organizer can read, add paper ones, or delete
+    match /waivers/{id} {
+      function okWaiver() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['meet', 'rider', 'minor', 'signer', 'relation', 'contact', 'sig', 'ver', 'created'])
+          && d.keys().hasAll(['meet', 'rider', 'minor', 'signer', 'relation', 'contact', 'sig', 'ver', 'created'])
+          && d.meet is string && d.meet.size() <= 100
+          && d.rider is string && d.rider.size() >= 2 && d.rider.size() <= 60
+          && d.minor is bool
+          && d.signer is string && d.signer.size() >= 2 && d.signer.size() <= 60
+          && d.relation is string && d.relation.size() <= 40
+          && d.contact is string && d.contact.size() >= 5 && d.contact.size() <= 100
+          && d.sig is string && d.sig.size() <= 60000 && d.sig.matches('data:image/png;base64,.*')
+          && d.ver is string && d.ver.size() <= 20
+          && d.created is int;
+      }
+      allow create: if okWaiver() || isOrganizer();
+      allow read, update, delete: if isOrganizer();
+    }
     match /subscribers/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'consent', 'consentText', 'created'])
         && request.resource.data.consent == true

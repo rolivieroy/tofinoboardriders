@@ -53,7 +53,7 @@
   /* ---------- the admin screen ---------- */
   function app() {
     host.textContent = "";
-    var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, pickMeet = "", confirm = "";
+    var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, waivers = null, wvErr = false, wvMissing = false, wvOpen = "", pickMeet = "", confirm = "";
     var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "";
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
@@ -62,7 +62,7 @@
     var guide = el("details", "panel adm-guide"), tabs = el("div"), hint = el("p", "hint adm-tabhint"), view = el("div", "stack");
     host.appendChild(guide); host.appendChild(tabs); host.appendChild(hint); host.appendChild(view);
     var TAB_HINTS = { signups: "1. Check the list below. 2. Tap Add rider for anyone who shows up at the beach. 3. Tap Create heats.", meets: "Meets: the heats and divisions of each meet. Do not move riders in a heat while it is live. Close a meet when it is over to publish its results.",
-      news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page." };
+      waivers: "Waivers: who has signed. Tap Mark signed for anyone who signs the paper copy at the beach.", news: "Newsletter: everyone who asked for club emails.", site: "Sign-up page: the meet details shown on the Home page." };
     function drawGuide() { // a plain checklist for the day of a meet (text only, nothing to tap)
       guide.textContent = ""; guide.appendChild(el("summary", null, "Day-of checklist"));
       var ol = el("ol", "adm-steps");
@@ -77,10 +77,10 @@
     drawGuide();
     function drawTabs() {
       tabs.textContent = "";
-      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
+      tabs.appendChild(tabRow([{ id: "signups", label: "Sign-ups", sub: signups ? String(count()) : "" }, { id: "meets", label: "Meets", sub: meetsList ? String(meetsList.filter(function (m) { return m.status !== "closed"; }).length) + " open" : "" }, { id: "waivers", label: "Waivers", sub: wvSub() }, { id: "news", label: "Newsletter", sub: subs ? String(subs.length) : "" }, { id: "site", label: "Sign-up page" }], tab, "Admin sections", function (id) { tab = id; confirm = ""; draw(); }));
     }
     function count() { return (signups || []).filter(function (s) { return s.meet === pickMeet; }).length; }
-    function draw() { drawTabs(); hint.textContent = TAB_HINTS[tab] || ""; view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, news: drawNews, site: drawSite })[tab](); }
+    function draw() { drawTabs(); hint.textContent = TAB_HINTS[tab] || ""; view.textContent = ""; ({ signups: drawSignups, meets: drawMeets, waivers: drawWaivers, news: drawNews, site: drawSite })[tab](); }
 
     /* sign-ups, grouped by division so the organizer can build the heats */
     function meets() {
@@ -672,6 +672,83 @@
       c.appendChild(ul); view.appendChild(c);
     }
 
+
+    /* waivers: who has signed (online or on paper) for the picked meet */
+    function wvFor(name) { var n = nname(name); return (waivers || []).filter(function (w) { return w.meet === pickMeet && nname(w.rider) === n; }); }
+    function wvSub() {
+      if (!signups || !waivers) return "";
+      var list = signups.filter(function (s) { return s.meet === pickMeet; });
+      return list.length ? list.filter(function (s) { return wvFor(s.name).length; }).length + "/" + list.length : "";
+    }
+    function wvDetails(w) {
+      var d = el("div", "adm-wv");
+      var dl = el("dl", "adm-dl");
+      [["Rider", w.rider], ["Signed by", w.paper ? "On paper" : w.signer], ["Relationship", w.paper ? "" : w.relation], ["Rider under 19", w.minor ? "Yes" : "No"], ["Contact", w.contact], ["Signed", stamp(w.created)], ["Wording version", w.ver], ["Meet", w.meet], ["Note", w.note]].forEach(function (r) { if (!r[1]) return; dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
+      d.appendChild(dl);
+      if (w.sig && w.sig.length > 40 && /^data:image\/png;base64,/.test(w.sig)) { var im = el("img", "wvsig"); im.src = w.sig; im.alt = "Signature of " + (w.signer || w.rider); d.appendChild(im); }
+      var wd = U.WAIVER && U.WAIVER.ver === w.ver ? null : el("p", "hint", "This waiver was signed under wording version " + w.ver + ".");
+      if (wd) d.appendChild(wd);
+      d.appendChild(btn(confirm === "wvdel" + w.id ? "Tap again to delete this waiver" : "Delete this waiver", "ghost small danger", function () {
+        if (confirm !== "wvdel" + w.id) { confirm = "wvdel" + w.id; return draw(); } confirm = ""; wvOpen = ""; F.deleteListItem("waivers", w.id).catch(function () {});
+      }));
+      return d;
+    }
+    function drawWaivers() {
+      if (wvErr && !waivers) { var ec = el("section", "panel"); ec.appendChild(el("h2", null, "Waivers")); ec.appendChild(el("p", "err", "The waivers cannot be read yet. Publish the newest firestore.rules in the Firebase console (Firestore Database, Rules), then refresh this page.")); return view.appendChild(ec); }
+      if (!signups || !waivers) return view.appendChild(U.loadingBox("Loading waivers…"));
+      var ms = meets();
+      if (ms.length && !ms.some(function (m) { return m.name === pickMeet; })) pickMeet = ms[0].name;
+      var list = signups.filter(function (s) { return s.meet === pickMeet; }).sort(function (a, b) { return nname(a.name) < nname(b.name) ? -1 : 1; });
+      var c = el("section", "panel"); c.appendChild(el("h2", null, "Waivers"));
+      if (ms.length > 1) { c.appendChild(el("p", "level", "Meet")); c.appendChild(tabRow(ms.map(function (m) { return { id: m.name, label: m.name, sub: m.n + " signed up" }; }), pickMeet, "Meets", function (id) { pickMeet = id; confirm = ""; wvOpen = ""; draw(); })); }
+      var signed = list.filter(function (s) { return wvFor(s.name).length; });
+      var head = el("div", "adm-head"), tl = el("div");
+      head.appendChild(el("div", "adm-total", signed.length + "/" + list.length));
+      tl.appendChild(el("strong", null, "riders with a waiver")); tl.appendChild(el("small", null, pickMeet || "No sign-ups yet")); head.appendChild(tl); c.appendChild(head);
+      var tools = el("div", "jrow");
+      tools.appendChild(btn(wvMissing ? "Show everyone" : "Show missing only", "ghost small", function () { wvMissing = !wvMissing; draw(); }));
+      tools.appendChild(btn("Download CSV", "ghost small", function () {
+        var rows = [["Signed", "Meet", "Rider", "Under 19", "Signed by", "Relationship", "Contact", "On paper", "Wording version"]];
+        (waivers || []).slice().sort(function (a, b) { return (a.created || 0) - (b.created || 0); }).forEach(function (w) { rows.push([stamp(w.created), w.meet, w.rider, w.minor ? "yes" : "no", w.paper ? "" : w.signer, w.paper ? "" : w.relation, w.contact || "", w.paper ? "yes" : "", w.ver]); });
+        download("waivers.csv", csv(rows));
+      }));
+      c.appendChild(tools);
+      var ul = el("div", "adm-list"), shown = 0;
+      list.forEach(function (s) {
+        var ws = wvFor(s.name); if (wvMissing && ws.length) return; shown++;
+        var r = el("div", "jrow past"), lab = el("span", "jlabel", s.name + " · " + s.division); r.appendChild(lab);
+        var w = ws[0];
+        if (w) { r.appendChild(el("span", "wv-chip ok", w.paper ? "Paper" : "Signed")); if (w.minor) r.appendChild(el("span", "wv-chip min", "Under 19")); r.appendChild(btn(wvOpen === w.id ? "Hide" : "View", "ghost small", function () { wvOpen = wvOpen === w.id ? "" : w.id; confirm = ""; draw(); })); }
+        else {
+          r.appendChild(el("span", "wv-chip miss", "Missing"));
+          r.appendChild(btn(confirm === "wvpaper" + s.id ? "Tap again to confirm" : "Mark signed", "ghost small", function () {
+            if (confirm !== "wvpaper" + s.id) { confirm = "wvpaper" + s.id; return draw(); } confirm = "";
+            F.addWaivers([{ meet: pickMeet, rider: s.name, minor: false, signer: "On paper", relation: "", contact: "paper", sig: "data:image/png;base64,", ver: "paper", created: Date.now(), paper: true, note: "Marked signed by the organizer (paper waiver)." }]).catch(function () {});
+          }));
+        }
+        ul.appendChild(r);
+        if (w && wvOpen === w.id) ul.appendChild(wvDetails(w));
+      });
+      if (!list.length) ul.appendChild(el("p", "hint", "No sign-ups for this meet yet."));
+      else if (!shown) ul.appendChild(el("p", "hint", "Everyone has a waiver."));
+      c.appendChild(ul);
+      // waivers for this meet that match nobody on the list (spelling differences, or the rider is not signed up yet)
+      var names = {}; list.forEach(function (s) { names[nname(s.name)] = 1; });
+      var loose = (waivers || []).filter(function (w) { return w.meet === pickMeet && !names[nname(w.rider)]; });
+      if (loose.length) {
+        c.appendChild(el("h3", "heat-title", "Waivers with no matching sign-up"));
+        c.appendChild(el("p", "hint", "The name is spelled differently, or the rider is not signed up. Open one to see who signed it. To fix a mismatch, tap Mark signed on the rider above."));
+        var ul2 = el("div", "adm-list");
+        loose.forEach(function (w) {
+          var r = el("div", "jrow past"); r.appendChild(el("span", "jlabel", w.rider + (w.signer && w.signer !== w.rider ? " (signed by " + w.signer + ")" : "")));
+          r.appendChild(btn(wvOpen === w.id ? "Hide" : "View", "ghost small", function () { wvOpen = wvOpen === w.id ? "" : w.id; confirm = ""; draw(); })); ul2.appendChild(r);
+          if (wvOpen === w.id) ul2.appendChild(wvDetails(w));
+        });
+        c.appendChild(ul2);
+      }
+      view.appendChild(c);
+    }
+
     /* sign-up page details */
     function drawSite() {
       var c = el("section", "panel"), f = el("form", "stack"); f.noValidate = true;
@@ -696,6 +773,7 @@
 
     stops.push(F.listenMeets({}, function (l) { if (l) { meetsList = l; if (tab === "meets" && !isTyping()) draw(); else drawTabs(); } }));
     stops.push(F.listenList("signups", function (l) { if (l) { signups = l; if (tab === "signups" && !isTyping()) draw(); else drawTabs(); } }));
+    stops.push(F.listenList("waivers", function (l, bad) { if (bad) { wvErr = true; if (tab === "waivers") draw(); return; } if (l) { wvErr = false; waivers = l; if (tab === "waivers" && !isTyping()) draw(); else drawTabs(); } }));
     stops.push(F.listenList("subscribers", function (l) { if (l) { subs = l; if (tab === "news") draw(); else drawTabs(); } }));
     function isTyping() { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
     draw();

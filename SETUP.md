@@ -101,3 +101,11 @@ Open the Admin page with `?test=1` on the end of the address (for example `admin
 4. When you are done, tap **Delete TEST meet** (twice to confirm). It removes the meet, its heats and its made-up riders.
 
 A test meet never shows on the public Live or Results pages, and it does not turn the Live tab red. No firestore.rules change is needed.
+
+## Waivers (online signing)
+
+- Riders sign at `waiver.html` (the sign-up confirmation links to it). Adults sign for themselves. For a rider under 19 (BC age of majority) a parent or legal guardian signs, and can add several riders on one form. The signature is drawn on screen.
+- Each waiver is saved in Firestore collection `waivers`, one document per rider. Anyone can add one; only the organizer can read, add or delete them. **You must publish the newest `firestore.rules`** (Firebase console > Firestore Database > Rules > Publish) or the form and the Admin Waivers tab will not work.
+- Admin > Waivers shows who has signed for the picked meet. Tap View for the signature and details. Tap Mark signed (twice) for someone who signs the paper copy. Download CSV lists every waiver (no signature images).
+- Waivers are matched to sign-ups by meet name + date and the rider's name (spacing and capitals ignored). A waiver that matches nobody is listed under "Waivers with no matching sign-up".
+- The wording is in `site.js` (`WAIVER`). If you change it, also change `ver` so old waivers keep the version they were signed under. Have the wording checked by your insurer or a lawyer.

@@ -41,6 +41,7 @@
     if (typeof m.signupOpen === "boolean") meet.signupOpen = m.signupOpen;
   }
   function renderMeet() {
+    if ($("wvMeet")) $("wvMeet").textContent = siteReady ? meetLabel() : "Loading…";
     if (!$("evTitle")) return;
     var done = $("signupDone") && !$("signupDone").hidden;
     if ($("signupOpen")) { $("signupOpen").hidden = !siteReady || !meet.signupOpen || done; $("signupClosed").hidden = !siteReady || !!meet.signupOpen || done; }
@@ -148,7 +149,7 @@
   function afterLoad(fn) { if (document.readyState === "complete") fn(); else window.addEventListener("load", fn); }
   function showMeet() { siteReady = true; renderMeet(); }
   afterLoad(function loadMeet() { // after fb.js has loaded
-    if (!$("evTitle")) return;
+    if (!$("evTitle") && !$("wvMeet")) return;
     if (!fbReady()) return showMeet();
     var timer = setTimeout(showMeet, 4000); // never leave the page blank if the connection is slow
     TBC.fb.getSite().then(function (m) { clearTimeout(timer); if (m) { applySite(m); lsSet("site", m); } }).catch(function () {}).then(showMeet);
@@ -186,6 +187,7 @@
         [["Rider", payload.name], ["Division", payload.division], ["Meet", payload.meet], ["When", [($("evDate") || {}).textContent, ($("evTime") || {}).textContent].filter(Boolean).join(" · ")], ["Where", ($("evBeach") || {}).textContent]].filter(function (r) { return r[1]; }).forEach(function (r) {
           var li = el("li"); li.appendChild(el("strong", null, r[0] + ": ")); li.appendChild(document.createTextNode(r[1])); ul.appendChild(li);
         });
+        if ($("wvLink")) $("wvLink").href = "waiver.html?n=" + encodeURIComponent(payload.name);
         $("signupOpen").hidden = true; $("signupClosed").hidden = true; $("signupDone").hidden = false; $("signupDone").focus();
       } catch (x) { $("signupError").textContent = NET_ERR; }
       finally { btn.disabled = false; btn.textContent = "Sign up"; }
@@ -249,6 +251,92 @@
       finally { btn.disabled = false; }
     });
   }
+
+  /* ---------- waiver page ---------- */
+  // The wording is the club's paper waiver. If the wording ever changes, change "ver" too: every signed waiver keeps the version it was signed under.
+  var WAIVER = {
+    ver: "2026-12",
+    sections: [
+      { h: "Tofino Boardriders: beach sporting event, participant waiver and release", p: [] },
+      { h: "Assumption of risk and release", p: [
+        "I acknowledge that participation in the Tofino Boardriders beach sporting event involves inherent risks, including but not limited to falls, collisions, contact with other participants, slips and trips, uneven surfaces, ocean and water hazards, waves, currents, weather conditions, equipment-related injuries, and other risks associated with beach and sporting activities.",
+        "By signing this waiver, I confirm that I understand and voluntarily accept these risks and agree to participate at my own risk.",
+        "To the extent permitted by law, I release and hold harmless Tofino Boardriders, its organizers, volunteers, officials, sponsors, property owners, and their respective directors, officers, employees, and agents from claims, demands, or liability arising from my participation in the event, including injury, loss, or damage, except where such liability cannot legally be excluded.",
+        "I agree to follow all event rules and reasonable instructions provided by the event organizers and officials. I understand that I am responsible for determining whether I am physically capable of participating safely."] },
+      { h: "Participant age", p: ["I am 19 years of age or older.", "OR: I am under 19 years of age. My parent or legal guardian has reviewed this waiver and provides permission for me to participate."] },
+      { h: "Parent or legal guardian: required for participants under 19", p: [
+        "I am the parent or legal guardian of the participant named above. I have read and understood this waiver and give permission for the participant to take part in the Tofino Boardriders event. I acknowledge the risks described above and agree to the terms of this waiver on behalf of myself and, to the extent permitted by law, the participant."] }
+    ]
+  };
+  if ($("waiverForm")) {
+    var WB = $("wvBody");
+    WAIVER.sections.forEach(function (sec) { WB.appendChild(el("h3", "wv-h", sec.h)); sec.p.forEach(function (t) { WB.appendChild(el("p", null, t)); }); });
+    var isMinor = function () { return $("w-minor").checked; };
+    function syncWho() { $("wAdultBox").hidden = isMinor(); $("wMinorBox").hidden = !isMinor(); $("wReadText").textContent = isMinor() ? "I am the parent or legal guardian. I have read and understood this waiver and I agree to it for myself and for the rider(s) named above." : "I have read and understood this waiver and I agree to it."; }
+    $("w-adult").addEventListener("change", syncWho); $("w-minor").addEventListener("change", syncWho);
+    var kids = $("wKids");
+    function addKid(v) {
+      if (kids.children.length >= 5) return;
+      var w = el("div", "field"), l = el("label", null, "Rider under 19 " + (kids.children.length + 1) + ": full name"), i = el("input"); i.type = "text"; i.className = "wkid"; i.autocomplete = "off"; if (v) i.value = v;
+      l.htmlFor = i.id = "w-kid" + (kids.children.length + 1); w.appendChild(l); w.appendChild(i); kids.appendChild(w);
+      $("wAddKid").hidden = kids.children.length >= 5;
+    }
+    addKid(); $("wAddKid").addEventListener("click", function () { addKid(); kids.lastChild.querySelector("input").focus(); });
+    var qn = (new URLSearchParams(location.search).get("n") || "").slice(0, 60);
+    if (qn) { $("w-name").value = qn; kids.firstChild.querySelector("input").value = qn; }
+
+    var pad = $("sigPad"), pctx = pad.getContext("2d"), padDown = false, padLast = null, padPts = 0;
+    function padClear() { pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, pad.width, pad.height); pctx.strokeStyle = "#0D2230"; pctx.lineWidth = 4; pctx.lineCap = "round"; pctx.lineJoin = "round"; padPts = 0; }
+    function padPos(e) { var r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height }; }
+    padClear();
+    pad.addEventListener("pointerdown", function (e) { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} padDown = true; padLast = padPos(e); pctx.beginPath(); pctx.moveTo(padLast.x, padLast.y); pctx.lineTo(padLast.x + 0.1, padLast.y + 0.1); pctx.stroke(); padPts++; });
+    pad.addEventListener("pointermove", function (e) { if (!padDown) return; e.preventDefault(); var p = padPos(e); pctx.beginPath(); pctx.moveTo(padLast.x, padLast.y); pctx.lineTo(p.x, p.y); pctx.stroke(); padLast = p; padPts++; });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { pad.addEventListener(n, function () { padDown = false; }); });
+    $("sigClear").addEventListener("click", padClear);
+    function contactOk(v) { return EMAIL.test(v) || digits(v) >= 7; }
+
+    $("waiverForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var err = $("waiverError"); err.textContent = "";
+      var fail2 = function (m, id) { err.textContent = m; if (id) $(id).focus(); return false; };
+      var rows = [], signer, rel, contact;
+      if (isMinor()) {
+        signer = val("w-parent"); rel = val("w-rel"); contact = val("w-contact2");
+        if (signer.length < 2) return fail2("Enter your full name (the parent or legal guardian).", "w-parent");
+        if (rel.length < 2) return fail2("Enter your relationship to the rider, like mother, father or guardian.", "w-rel");
+        if (!contactOk(contact)) return fail2("Enter a phone number or email address we can reach you on.", "w-contact2");
+        Array.prototype.forEach.call(kids.querySelectorAll("input"), function (i) { var v = i.value.replace(/\s+/g, " ").trim(); if (v) rows.push(v); });
+        if (!rows.length || rows.some(function (v) { return v.length < 2; })) return fail2("Enter the full name of each rider under 19.", "w-kid1");
+      } else {
+        signer = val("w-name").replace(/\s+/g, " "); rel = "Self"; contact = val("w-contact");
+        if (signer.length < 2) return fail2("Enter the rider's full name.", "w-name");
+        if (!contactOk(contact)) return fail2("Enter a phone number or email address we can reach you on.", "w-contact");
+        rows.push(signer);
+      }
+      if (!$("w-read").checked) return fail2("Tick the box to say you have read and agree to the waiver.", "w-read");
+      if (padPts < 6) return fail2("Draw your signature in the box.", null);
+      if (!siteReady) return fail2("Still loading the meet details. Wait a moment and try again.");
+      if (!fbReady()) return fail2(NOT_CONNECTED);
+      var sig = pad.toDataURL("image/png");
+      if (sig.length > 55000) return fail2("That signature is too detailed. Clear it and sign again more simply.");
+      var now = Date.now(), minor = isMinor(), label = meetLabel();
+      var docs = rows.map(function (r, n) { return { meet: label, rider: r.slice(0, 60), minor: minor, signer: signer.slice(0, 60), relation: rel.slice(0, 40), contact: contact.slice(0, 100), sig: sig, ver: WAIVER.ver, created: now + n }; });
+      var btn = $("waiverBtn"); btn.disabled = true; btn.textContent = "Signing…";
+      try {
+        if (!val("w-website")) await TBC.fb.addWaivers(docs); // hidden field: only bots fill it in
+        var ul = $("waiverList"); ul.textContent = "";
+        [["Meet", label], [minor ? "Riders" : "Rider", rows.join(", ")], [minor ? "Signed by" : "Signed", signer]].forEach(function (r) { var li = el("li"); li.appendChild(el("strong", null, r[0] + ": ")); li.appendChild(document.createTextNode(r[1])); ul.appendChild(li); });
+        $("waiverForm").hidden = true; $("waiverDone").hidden = false; $("waiverDone").focus();
+      } catch (x) { err.textContent = NET_ERR; }
+      finally { btn.disabled = false; btn.textContent = "Sign waiver"; }
+    });
+    $("waiverAgain").addEventListener("click", function () {
+      ["w-name", "w-contact", "w-parent", "w-rel", "w-contact2"].forEach(function (id) { $(id).value = ""; });
+      kids.textContent = ""; addKid(); $("w-read").checked = false; padClear(); $("waiverError").textContent = "";
+      $("waiverDone").hidden = true; $("waiverForm").hidden = false; syncWho(); window.scrollTo(0, 0);
+    });
+    syncWho();
+  }
   window.TBC_UI = { el: el, $: $, tabRow: tabRow, heatList: heatList, badge: badge, loadingBox: loadingBox, showLoading: showLoading, showMessage: showMessage,
-    fmtDate: fmtDate, shortDate: shortDate, score: score, memGet: memGet, memSet: memSet, CONFIG: CONFIG };
+    fmtDate: fmtDate, shortDate: shortDate, score: score, WAIVER: WAIVER, memGet: memGet, memSet: memSet, CONFIG: CONFIG };
 })();

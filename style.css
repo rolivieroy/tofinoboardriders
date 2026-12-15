@@ -369,3 +369,19 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 .note-pend { color: var(--muted); font-size: 0.8rem; }
 
 .hero:not(.compact) h1, .hero:not(.compact) .tagline, .hero:not(.compact) .tagline2, .hero:not(.compact) .lead { text-align: center; margin-inline: auto; }
+
+/* waiver page */
+.wv-meet { margin: 0 0 1rem; }
+.wv-text { border: 1px solid var(--line, #c9d3d8); border-radius: 10px; padding: 10px 14px; }
+.wv-text summary { font-weight: 600; cursor: pointer; }
+.wv-text > div { max-height: 18rem; overflow: auto; margin-top: 10px; padding-right: 6px; font-size: 0.92rem; }
+.wv-text p { margin: 0; }
+.wv-h { margin: 6px 0 0; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.sigpad { border: 2px solid #5b6f7a; border-radius: 10px; background: #fff; overflow: hidden; }
+.sigpad canvas { display: block; width: 100%; height: 150px; touch-action: none; cursor: crosshair; }
+.wvsig { display: block; max-width: 280px; width: 100%; border: 1px solid #c9d3d8; border-radius: 8px; background: #fff; }
+.adm-wv { display: grid; gap: 6px; }
+.wv-chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; font-weight: 600; color: #fff; }
+.wv-chip.ok { background: #1f7a45; }
+.wv-chip.miss { background: #b3321f; }
+.wv-chip.min { background: #2A6FDB; }

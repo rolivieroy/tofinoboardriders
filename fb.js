@@ -360,6 +360,12 @@
     });
     return function () { dead = true; stop(); };
   };
+  // Waivers: anyone can add one (the rules check the fields); only the organizer can read them. One document per rider.
+  F.addWaivers = ready(function (docs) {
+    var b = S.writeBatch(db);
+    docs.forEach(function (d) { b.set(ref("waivers", newId()), d); });
+    return b.commit();
+  });
   F.deleteListItem = ready(function (name, id) { return S.deleteDoc(ref(name, id)); });
   // Which judges have their phone open: each judge's page writes a heartbeat now and then; Judge 1 reads them.
   F.heartbeat = ready(function (seat) { return S.setDoc(ref("presence", String(seat)), { t: Date.now() }); });
