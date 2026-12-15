@@ -385,3 +385,5 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 .wv-chip.ok { background: #1f7a45; }
 .wv-chip.miss { background: #b3321f; }
 .wv-chip.min { background: #2A6FDB; }
+
+.jchip .jothers { white-space: normal; font-weight: 400; }

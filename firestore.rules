@@ -102,6 +102,7 @@ service cloud.firestore {
       allow update: if isJudge() && (
         (changed().hasOnly(['title', 'date', 'beach']) && seat() <= 1) ||
         (changed().hasOnly(['live']) && seat() <= 1) ||
+        (changed().hasOnly(['shareScores']) && request.resource.data.shareScores is bool && seat() <= 1) ||
         isOrganizer());
       allow delete: if isOrganizer();
 

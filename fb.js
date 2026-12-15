@@ -41,11 +41,11 @@
     sids.forEach(function (sid) {
       var info = h.s[sid], ov = (h.ov || {})[sid] || [], cols = [];
       for (var q = 1; q <= SEATS; q++) cols.push(((h["j" + q] || {})[sid]) || []);
-      var waves = [], j = [], avg = [], n = [], pres = [], anyJ = false, pend = null;
+      var waves = [], j = [], avg = [], n = [], pres = [], allRows = [], anyJ = false, pend = null;
       for (var k = 0; k < WAVES; k++) {
         var cnt = 0, sum = 0, row = [], who = [];
         for (q = 0; q < SEATS; q++) { var v = num(cols[q][k]); row.push(v); if (v !== null) { cnt++; sum += v; anyJ = true; who.push(q + 1); } }
-        pres.push(who);
+        pres.push(who); allRows.push(row);
         var o = ov[k], official = null;
         if (typeof o === "number" && o >= 0) official = r2(o);
         else if (o === -1) official = null;
@@ -57,7 +57,7 @@
       }
       var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null, color: cmap[sid] || null, pend: pend };
       if (anyJ) s.j = j;
-      if (seat >= 1) { s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
+      if (seat >= 1) { s.all = allRows; s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
     });
     T.scoreHeat(out);
@@ -281,6 +281,8 @@
     return b.commit().then(function () { return id; });
   });
   F.updateMeet = ready(function (id, info) { return S.updateDoc(ref("meets", id), { title: info.title, date: info.date, beach: info.beach || "" }); });
+  // Judge 1 switch: may judges see each other's scores (once they have entered their own for that wave)?
+  F.setShare = ready(function (id, on) { return S.updateDoc(ref("meets", id), { shareScores: !!on }); });
   F.setLive = ready(function (id, on) { return S.updateDoc(ref("meets", id), { live: !!on }); });
   F.setStatus = ready(function (meetId, heatId, status) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { status: status }); });
   F.addSurfer = ready(function (meetId, heatId, sid, name, order) {

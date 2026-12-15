@@ -334,6 +334,7 @@
         box.appendChild(tabRow(open.map(function (x) { return { id: x.id, label: x.title, sub: shortDate(x.date) }; }), pick.meet, "Meets", function (id) { pick.meet = id; pick.div = ""; pick.heat = ""; editing = null; draw(); }));
         box.appendChild(el("p", "when", [fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       } else box.appendChild(el("p", "when", [m.title, fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
+      if (isHead()) { var shOn = !!m.shareScores, sb = el("button", "ghost small", "Judges see each other's scores: " + (shOn ? "On" : "Off")); sb.type = "button"; sb.addEventListener("click", function () { track(F.setShare(pick.meet, !shOn)); }); box.appendChild(sb); }
       if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
       var picking = isHead() || pickerOpen;
       if (!picking) { // judges 2 to 4 see just the heat they are scoring
@@ -584,6 +585,8 @@
           ch.appendChild(dots);
           var got = solo ? 4 : (s.n && s.n[i] ? s.n[i] : (mineHere ? 1 : 0)); // a solo test pretends all 4 judges scored
           ch.appendChild(el("small", "cn", s.avg && s.avg[i] != null ? (!solo && s.fin && s.fin[i] === "set" ? "final set by Judge 1: " + score(s.avg[i]) : "avg " + score(s.avg[i]) + " · " + got + " of 4") : (mineHere ? got + " of 4 in" : (seen ? seen.length : 0) + " of 4 in. Waiting on you")));
+          var mm = meetById(pick.meet);
+          if (mm && mm.shareScores && mineHere && s.all && s.all[i]) { var oth = []; for (var oq = 1; oq <= 4; oq++) if (oq !== seat && s.all[i][oq - 1] != null) oth.push("J" + oq + " " + score(s.all[i][oq - 1])); ch.appendChild(el("small", "cn jothers", oth.length ? oth.join(" · ") : "No other scores yet")); }
         }
         if (!ro && mineHere) ch.addEventListener("click", function () { editing = { kind: "wave", id: s.id, i: i }; pad = String(s.waves[i]); renderHeat(); });
         chips.appendChild(ch);
