@@ -87,6 +87,11 @@
       var m = {}; (signups || []).forEach(function (s) { var x = m[s.meet] || (m[s.meet] = { n: 0, last: 0 }); x.n++; x.last = Math.max(x.last, s.created || 0); });
       return Object.keys(m).sort(function (a, b) { return m[b].last - m[a].last; }).map(function (k) { return { name: k, n: m[k].n }; });
     }
+    function wvMeets() { // meets that have sign-ups or waivers, so waivers stay visible even if a meet's sign-ups were cleared
+      var out = meets(), have = {}; out.forEach(function (m) { have[m.name] = 1; });
+      (waivers || []).slice().sort(function (x, y) { return (y.created || 0) - (x.created || 0); }).forEach(function (w) { if (!have[w.meet]) { have[w.meet] = 1; out.push({ name: w.meet, n: 0 }); } });
+      return out;
+    }
     /* drag and drop helpers (phones use the Move menu instead) */
     function dragSource(node, payload) {
       node.draggable = true;
@@ -680,6 +685,32 @@
       var list = signups.filter(function (s) { return s.meet === pickMeet; });
       return list.length ? list.filter(function (s) { return wvFor(s.name).length; }).length + "/" + list.length : "";
     }
+
+    /* printable copies of waivers: the browser's Print dialog can "Save as PDF" */
+    function printWaivers(list) {
+      var old = document.getElementById("printArea"); if (old) old.remove();
+      var host = el("div"); host.id = "printArea";
+      var W = U.WAIVER || { ver: "", sections: [] };
+      list.forEach(function (w) {
+        var pg = el("section", "pw");
+        pg.appendChild(el("h1", null, "Tofino Boardriders Club"));
+        pg.appendChild(el("p", "pw-sub", "Beach sporting event: participant waiver and release"));
+        var dl = el("dl", "pw-dl");
+        [["Meet", w.meet], ["Rider", w.rider], ["Rider under 19", w.minor ? "Yes: signed by parent or legal guardian" : "No: signed by the rider"], [w.minor ? "Parent or guardian" : "Signed by", w.paper ? "On paper (marked by the organizer)" : w.signer], ["Relationship", w.paper || !w.minor ? "" : w.relation], ["Phone or email", w.paper ? "" : w.contact], ["Signed on", stamp(w.created)], ["Wording version", w.ver]].forEach(function (r) { if (!r[1]) return; dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1])); });
+        pg.appendChild(dl);
+        if (w.paper) pg.appendChild(el("p", "pw-note", "The signed paper copy is kept separately by the club. " + (w.note || "")));
+        else {
+          if (W.ver === w.ver) W.sections.forEach(function (s) { pg.appendChild(el("h2", null, s.h)); s.p.forEach(function (t) { pg.appendChild(el("p", "pw-p", t)); }); });
+          else pg.appendChild(el("p", "pw-note", "This waiver was signed under wording version " + w.ver + ". The wording of that version is kept in the club records."));
+          if (w.sig && w.sig.length > 40 && /^data:image\/png;base64,/.test(w.sig)) { pg.appendChild(el("p", "pw-label", "Signature")); var im = el("img", "pw-sig"); im.src = w.sig; im.alt = "Signature of " + (w.signer || w.rider); pg.appendChild(im); }
+        }
+        host.appendChild(pg);
+      });
+      document.body.appendChild(host); document.body.classList.add("wv-printing");
+      var done = function () { document.body.classList.remove("wv-printing"); var p = document.getElementById("printArea"); if (p) p.remove(); window.removeEventListener("afterprint", done); };
+      window.addEventListener("afterprint", done);
+      setTimeout(function () { window.print(); }, 150);
+    }
     function wvDetails(w) {
       var d = el("div", "adm-wv");
       var dl = el("dl", "adm-dl");
@@ -688,6 +719,7 @@
       if (w.sig && w.sig.length > 40 && /^data:image\/png;base64,/.test(w.sig)) { var im = el("img", "wvsig"); im.src = w.sig; im.alt = "Signature of " + (w.signer || w.rider); d.appendChild(im); }
       var wd = U.WAIVER && U.WAIVER.ver === w.ver ? null : el("p", "hint", "This waiver was signed under wording version " + w.ver + ".");
       if (wd) d.appendChild(wd);
+      d.appendChild(btn("Print / save this waiver as PDF", "ghost small", function () { printWaivers([w]); }));
       d.appendChild(btn(confirm === "wvdel" + w.id ? "Tap again to delete this waiver" : "Delete this waiver", "ghost small danger", function () {
         if (confirm !== "wvdel" + w.id) { confirm = "wvdel" + w.id; return draw(); } confirm = ""; wvOpen = ""; F.deleteListItem("waivers", w.id).catch(function () {});
       }));
@@ -696,7 +728,7 @@
     function drawWaivers() {
       if (wvErr && !waivers) { var ec = el("section", "panel"); ec.appendChild(el("h2", null, "Waivers")); ec.appendChild(el("p", "err", "The waivers cannot be read yet. Publish the newest firestore.rules in the Firebase console (Firestore Database, Rules), then refresh this page.")); return view.appendChild(ec); }
       if (!signups || !waivers) return view.appendChild(U.loadingBox("Loading waivers…"));
-      var ms = meets();
+      var ms = wvMeets();
       if (ms.length && !ms.some(function (m) { return m.name === pickMeet; })) pickMeet = ms[0].name;
       var list = signups.filter(function (s) { return s.meet === pickMeet; }).sort(function (a, b) { return nname(a.name) < nname(b.name) ? -1 : 1; });
       var c = el("section", "panel"); c.appendChild(el("h2", null, "Waivers"));
@@ -711,6 +743,10 @@
         var rows = [["Signed", "Meet", "Rider", "Under 19", "Signed by", "Relationship", "Contact", "On paper", "Wording version"]];
         (waivers || []).slice().sort(function (a, b) { return (a.created || 0) - (b.created || 0); }).forEach(function (w) { rows.push([stamp(w.created), w.meet, w.rider, w.minor ? "yes" : "no", w.paper ? "" : w.signer, w.paper ? "" : w.relation, w.contact || "", w.paper ? "yes" : "", w.ver]); });
         download("waivers.csv", csv(rows));
+      }));
+      tools.appendChild(btn("Save all as PDF", "ghost small", function () {
+        var all = (waivers || []).filter(function (w) { return w.meet === pickMeet; }).sort(function (x, y) { return nname(x.rider) < nname(y.rider) ? -1 : 1; });
+        if (!all.length) return; printWaivers(all);
       }));
       c.appendChild(tools);
       var ul = el("div", "adm-list"), shown = 0;

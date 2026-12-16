@@ -387,3 +387,22 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 .wv-chip.min { background: #2A6FDB; }
 
 .jchip .jothers { white-space: normal; font-weight: 400; }
+
+/* printable waivers (Admin > Waivers > Save all as PDF) */
+#printArea { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  body.wv-printing > *:not(#printArea) { display: none !important; }
+  body.wv-printing #printArea { display: block; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; }
+  .pw { page-break-after: always; break-after: page; padding: 0; }
+  .pw:last-child { page-break-after: auto; break-after: auto; }
+  .pw h1 { font-size: 16pt; margin: 0 0 2pt; }
+  .pw h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .04em; margin: 10pt 0 3pt; }
+  .pw-sub { margin: 0 0 10pt; font-weight: 700; }
+  .pw-p { margin: 0 0 5pt; line-height: 1.35; }
+  .pw-dl { display: grid; grid-template-columns: 9.5em 1fr; gap: 2pt 8pt; margin: 0 0 8pt; }
+  .pw-dl dt { font-weight: 700; } .pw-dl dd { margin: 0; }
+  .pw-label { font-weight: 700; margin: 12pt 0 3pt; }
+  .pw-sig { display: block; width: 260pt; max-width: 100%; border: 1pt solid #000; }
+  .pw-note { font-style: italic; }
+}
