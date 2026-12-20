@@ -111,3 +111,11 @@ A test meet never shows on the public Live or Results pages, and it does not tur
 - The wording is in `site.js` (`WAIVER`). If you change it, also change `ver` so old waivers keep the version they were signed under. Have the wording checked by your insurer or a lawyer.
 
 - **Keeping waivers outside Firebase:** Admin > Waivers > **Save all as PDF** (every waiver of the picked meet, one page each with the wording, details, date and signature) or **View > Print / save this waiver as PDF** for one. In the print window choose "Save as PDF" as the destination. Keep the file somewhere safe. In BC the limitation period does not run while someone is under 19, so keep waivers for riders under 19 until at least two years after they turn 19, and adult waivers for at least two years (many clubs keep them longer). Check your insurer's rule.
+
+## Moving riders up (Judge 1)
+
+On a Round, Quarter-final or Semi-final heat Judge 1 sees "How many move up from this heat?" (1 to 4, default 2). For a heat judged on paper, open "Pick who moves up by hand", tick the riders and tap "Move ticked riders up". After that, scores no longer move anyone from that heat ("Go back to automatic" undoes this). Needs the newest `firestore.rules`.
+
+## Showing heats on the Live page
+
+Judge 1: "Heats shown on the Live page: On" lists every heat that has riders under "Coming up" (names only, no scores). Off by default. Needs the newest `firestore.rules`.

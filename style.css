@@ -391,18 +391,28 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 /* printable waivers (Admin > Waivers > Save all as PDF) */
 #printArea { display: none; }
 @media print {
-  @page { margin: 14mm; }
+  @page { margin: 11mm; }
   body.wv-printing > *:not(#printArea) { display: none !important; }
-  body.wv-printing #printArea { display: block; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; }
+  body.wv-printing #printArea { display: block; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; }
   .pw { page-break-after: always; break-after: page; padding: 0; }
   .pw:last-child { page-break-after: auto; break-after: auto; }
   .pw h1 { font-size: 16pt; margin: 0 0 2pt; }
-  .pw h2 { font-size: 10pt; text-transform: uppercase; letter-spacing: .04em; margin: 10pt 0 3pt; }
-  .pw-sub { margin: 0 0 10pt; font-weight: 700; }
-  .pw-p { margin: 0 0 5pt; line-height: 1.35; }
-  .pw-dl { display: grid; grid-template-columns: 9.5em 1fr; gap: 2pt 8pt; margin: 0 0 8pt; }
+  .pw h2 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; margin: 7pt 0 2pt; break-after: avoid; }
+  .pw-sub { margin: 0 0 6pt; font-weight: 700; }
+  .pw-p { margin: 0 0 3.5pt; line-height: 1.25; }
+  .pw-dl { display: grid; grid-template-columns: 9.5em 1fr; gap: 1pt 8pt; margin: 0 0 5pt; }
   .pw-dl dt { font-weight: 700; } .pw-dl dd { margin: 0; }
-  .pw-label { font-weight: 700; margin: 12pt 0 3pt; }
-  .pw-sig { display: block; width: 260pt; max-width: 100%; border: 1pt solid #000; }
+  .pw-label { font-weight: 700; margin: 8pt 0 3pt; break-after: avoid; }
+  .pw-sig { display: block; width: 220pt; max-width: 100%; border: 1pt solid #000; break-before: avoid; break-inside: avoid; }
   .pw-note { font-style: italic; }
 }
+
+.jup { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.jup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.jup .seg { margin: 0; width: 220px; } .jup .segbtn { min-height: 44px; }
+.jup-pick { display: block; padding: 10px 0; min-height: 44px; }
+.jup-pick input { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; }
+
+.is-coming .coming-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.is-coming .coming-list li { padding: 2px 0; }
+.is-coming .heat-title { margin-bottom: 4px; }

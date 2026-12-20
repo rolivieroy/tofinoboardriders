@@ -103,6 +103,7 @@ service cloud.firestore {
         (changed().hasOnly(['title', 'date', 'beach']) && seat() <= 1) ||
         (changed().hasOnly(['live']) && seat() <= 1) ||
         (changed().hasOnly(['shareScores']) && request.resource.data.shareScores is bool && seat() <= 1) ||
+        (changed().hasOnly(['published']) && request.resource.data.published is bool && seat() <= 1) ||
         isOrganizer());
       allow delete: if isOrganizer();
 
@@ -125,6 +126,9 @@ service cloud.firestore {
           // the head judge or organizer: official wave scores, heat status
           (seat() <= 1 && changed().hasOnly(['ov'])) ||
           (seat() <= 1 && changed().hasOnly(['status'])) ||
+          // how many move up from this heat, and whether Judge 1 moves them by hand
+          (seat() <= 1 && changed().hasOnly(['up']) && request.resource.data.up is int && request.resource.data.up >= 1 && request.resource.data.up <= 6) ||
+          (seat() <= 1 && changed().hasOnly(['man']) && request.resource.data.man is bool) ||
           // organizer only: heat and division names, order
           (isOrganizer() && changed().hasOnly(['name', 'division', 'di', 'hi'])));
       }

@@ -101,7 +101,7 @@
       if (m.status === "closed") return flat(m._snap);
       if (!heatsMap) return [];
       return Object.keys(heatsMap).map(function (id) { return T.heatView(id, heatsMap[id], m.min || T.MIN_JUDGES, 0); })
-        .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); }).map(T.publicHeat).filter(Boolean);
+        .sort(function (a, b) { return (a.di - b.di) || (a.hi - b.hi); }).map(function (v) { return T.publicHeat(v, !!m.published); }).filter(Boolean);
     }
     function nowNext(m) { // which heat is on, and which one is next
       if (!heatsMap || m.status === "closed") return null;
@@ -136,7 +136,7 @@
         host.appendChild(p);
       }
       if (!heats.length) { stamp(); return host.appendChild(el("p", "hint idle", "No heats yet. Scores appear here as soon as the judges start.")); }
-      var live = heats.filter(function (h) { return h.status === "live"; }), rest = heats.filter(function (h) { return h.status !== "live"; });
+      var live = heats.filter(function (h) { return h.status === "live"; }), rest = heats.filter(function (h) { return h.status !== "live" && h.status !== "upcoming"; }), coming = heats.filter(function (h) { return h.status === "upcoming"; });
       var nn = nowNext(m);
       if (nn && (nn.live || nn.next)) {
         var strip = el("div", "panel nownext");
@@ -148,6 +148,13 @@
       live.forEach(function (h) { host.appendChild(card(h)); });
       if (!live.length) host.appendChild(el("p", "hint idle", "No heat is live right now. Showing the latest results."));
       if (rest.length) { host.appendChild(el("h2", "section-title", "Finished heats")); rest.forEach(function (h) { host.appendChild(card(h)); }); }
+      if (coming.length) { // published by Judge 1: who is in each heat, before it starts
+        host.appendChild(el("h2", "section-title", "Coming up"));
+        coming.forEach(function (h) {
+          var c = el("section", "panel heatcard is-coming"), t = el("h3", "heat-title", h.division + " · " + h.heat); c.appendChild(t);
+          var ul = el("ul", "coming-list"); h.surfers.forEach(function (x) { ul.appendChild(el("li", null, x.name)); }); c.appendChild(ul); host.appendChild(c);
+        });
+      }
       stamp();
     }
     function card(h) {
@@ -335,6 +342,7 @@
         box.appendChild(el("p", "when", [fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       } else box.appendChild(el("p", "when", [m.title, fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       if (isHead()) { var shOn = !!m.shareScores, sb = el("button", "ghost small", "Judges see each other's scores: " + (shOn ? "On" : "Off")); sb.type = "button"; sb.addEventListener("click", function () { track(F.setShare(pick.meet, !shOn)); }); box.appendChild(sb); }
+      if (isHead()) { var pbOn = !!m.published, pb = el("button", "ghost small", "Heats shown on the Live page: " + (pbOn ? "On" : "Off")); pb.type = "button"; pb.addEventListener("click", function () { track(F.setPublished(pick.meet, !pbOn)); }); box.appendChild(pb); }
       if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
       var picking = isHead() || pickerOpen;
       if (!picking) { // judges 2 to 4 see just the heat they are scoring
@@ -657,6 +665,44 @@
       clearTimeout(undoTimer); undoTimer = setTimeout(function () { if (undo && Date.now() >= undo.until - 50) { undo = null; if (!editing && $("jHeat")) renderHeat(); } }, 10100);
     }
 
+    var manSel = {};
+    function upPanel(heat) { // Judge 1: how many move up, and the by-hand option for heats judged on paper
+      var raw = heats[pick.heat] || {}, up = Math.max(1, Math.min(6, Math.floor(+raw.up) || 2)), man = !!raw.man;
+      var box = el("div", "jup"), row = el("div", "jup-row"); row.appendChild(el("strong", null, "How many move up from this heat?"));
+      var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "How many riders move up");
+      [1, 2, 3, 4].forEach(function (n) {
+        var b = el("button", "segbtn" + (up === n ? " on" : ""), String(n)); b.type = "button"; b.disabled = busy || man; b.setAttribute("aria-pressed", String(up === n));
+        b.addEventListener("click", function () { if (n !== up) { advMsg = ""; track(F.setUp(pick.meet, pick.heat, n)); } });
+        seg.appendChild(b);
+      });
+      row.appendChild(seg); box.appendChild(row);
+      box.appendChild(el("p", "hint", man ? "You moved this heat's riders by hand, so scores no longer move anyone." : (heat.status === "complete" || heat.status === "closed" ? "The top " + up + " by score move up. Change the number if you need to and the next round updates." : "The top " + up + " by score move up when you tap Heat is over.")));
+      var d = el("details", "jhelp"); if (man || manSel.open === pick.heat) d.open = true;
+      d.addEventListener("toggle", function () { manSel.open = d.open ? pick.heat : ""; });
+      d.appendChild(el("summary", null, "Pick who moves up by hand (heat judged on paper)"));
+      var key = pick.heat, sel = manSel[key];
+      if (!sel) { sel = manSel[key] = {}; heat.surfers.filter(function (x) { return x.scored; }).slice(0, up).forEach(function (x) { sel[x.id] = 1; }); }
+      heat.surfers.forEach(function (x) {
+        var lab = el("label", "jup-pick"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!sel[x.id];
+        cb.addEventListener("change", function () { if (cb.checked) sel[x.id] = 1; else delete sel[x.id]; });
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(" " + x.name)); d.appendChild(lab);
+      });
+      var go = btn("Move ticked riders up", "padsend", function () {
+        var names = heat.surfers.filter(function (x) { return sel[x.id]; }).map(function (x) { return x.name; });
+        if (!names.length) { note = "Tick at least one rider."; noteBad = true; return renderHeat(); }
+        var pl = T.manualPlan(heats, heat.division || "", pick.heat, names);
+        if (!pl) { note = "There is no next round for this heat."; noteBad = true; return renderHeat(); }
+        advMsg = "";
+        track((man ? Promise.resolve() : F.setMan(pick.meet, pick.heat, true)).then(function () { return pl.writes.length ? F.advance(pick.meet, pl.writes) : null; }).then(function () {
+          advMsg = (pl.writes.length ? "Moved " + pl.writes.map(function (w) { return w.name; }).join(", ") + " up to " + pl.to.join(", ") + "." : "Nobody new to move.") +
+            (pl.already.length ? " " + pl.already.join(", ") + (pl.already.length > 1 ? " were" : " was") + " already in the next round." : "") +
+            (pl.skipped.length ? " " + pl.skipped.join(", ") + " has already started, so nobody was added there." : "");
+        }));
+      });
+      d.appendChild(go);
+      if (man) d.appendChild(btn("Go back to automatic (by score)", "ghost small", function () { advMsg = ""; track(F.setMan(pick.meet, pick.heat, false)); }));
+      box.appendChild(d); return box;
+    }
     function renderHeat() {
       var area = $("jHeat"); if (!area) return;
       var heat = currentHeat(); if (!heat) return;
@@ -673,7 +719,7 @@
         var mt2 = meetById(pick.meet), fx = T.advanceFix(heats, (mt2 && mt2.min) || T.MIN_JUDGES, heat.division || "", pick.heat);
         if (fx && fx.blocked.length) { // the next heat already started, so it was left alone
           var fb = el("div", "jfix"); fb.setAttribute("role", "status");
-          fb.appendChild(el("strong", null, "This changes who moves up. ")); fb.appendChild(document.createTextNode("The top 2 are now " + fx.top.join(" and ") + ", but " + fx.blocked.join(", ") + " has already started, so it was not changed. Fix it in Admin if needed."));
+          fb.appendChild(el("strong", null, "This changes who moves up. ")); fb.appendChild(document.createTextNode("The top " + fx.top.length + " are now " + fx.top.join(" and ") + ", but " + fx.blocked.join(", ") + " has already started, so it was not changed. Fix it in Admin if needed."));
           box.appendChild(fb);
         }
       }
@@ -689,6 +735,7 @@
         });
         box.appendChild(seg);
       }
+      if (isHead() && !closed && heats && heats[pick.heat] && /round|quarter|semi/i.test(heat.heat)) box.appendChild(upPanel(heat));
       var tm = meetById(pick.meet);
       if (solo && tm && tm.test && !closed && heat.surfers.length) { // testing only: random scores for the whole heat
         box.appendChild(btn("Auto-score this heat (test)", "ghost small", function () {
