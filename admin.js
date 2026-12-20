@@ -54,7 +54,7 @@
   function app() {
     host.textContent = "";
     var emptyOpen = {}, tab = "signups", stops = [], signups = null, subs = null, waivers = null, wvErr = false, wvMissing = false, wvOpen = "", pickMeet = "", confirm = "";
-    var meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "";
+    var cpk = "", meetsList = null, manage = "", heatsMap = null, stopHeats = null, act = null, mnote = "", mbad = false, busy = false, newForm = false, editId = "", delId = "", closeWarn = "";
     var bar = el("div", "jbar"), who = el("span", "jwho", "Organizer"), out = btn("Log out", "ghost small", function () {
       stops.forEach(function (s) { s(); }); if (stopHeats) stopHeats(); F.logout().then(function () { showLogin(""); });
     });
@@ -611,7 +611,7 @@
           if (h.riders.length) {
             var chips = el("div", "adm-chips2");
             h.riders.forEach(function (r) {
-              var chip = el("span", "adm-chip" + (r.scored ? " scored" : "")); var rc = r.color && T.colorInfo(r.color); if (rc) { var rsw = el("i", "cdot"); rsw.style.background = rc.hex; rsw.title = rc.name; chip.appendChild(rsw); } chip.appendChild(el("span", null, r.name));
+              var chip = el("span", "adm-chip" + (r.scored ? " scored" : "")); var rc = r.color && T.colorInfo(r.color); if (rc) { var rsw = el("button", "cdot cdot-btn"); rsw.type = "button"; rsw.style.background = rc.hex; rsw.title = rc.name + ": tap to change colour"; rsw.setAttribute("aria-label", "Change jersey colour for " + r.name + " (now " + rc.name + ")"); rsw.addEventListener("click", function () { var k = h.id + ":" + r.sid; cpk = cpk === k ? "" : k; draw(); }); chip.appendChild(rsw); } chip.appendChild(el("span", null, r.name));
               if (r.scored) chip.title = "Has scores: cannot be moved";
               else {
                 var mv = el("select", "adm-move"); mv.setAttribute("aria-label", "Move " + r.name + " to another heat");
@@ -625,6 +625,23 @@
               chips.appendChild(chip);
             });
             li.appendChild(chips);
+            var who = h.riders.filter(function (r) { return cpk === h.id + ":" + r.sid; })[0];
+            if (who && heatsMap && heatsMap[h.id]) {
+              var pk = el("div", "cpick adm-cpick"); pk.setAttribute("role", "group"); pk.setAttribute("aria-label", "Jersey colour for " + who.name);
+              pk.appendChild(el("p", "hint", "Colour for " + who.name + ". If someone else in this heat has it, you swap."));
+              T.COLORS.forEach(function (x) {
+                var holder = h.riders.filter(function (o) { return o.color === x[0] && o.sid !== who.sid; })[0];
+                var cb = el("button", "cswatch" + (x[0] === who.color ? " on" : "")); cb.type = "button"; cb.style.background = x[2]; cb.disabled = busy;
+                cb.setAttribute("aria-label", x[1] + (holder ? ", swaps with " + holder.name : "")); cb.title = x[1] + (holder ? " (swaps with " + holder.name + ")" : "");
+                cb.appendChild(el("span", "cwl", x[1]));
+                cb.addEventListener("click", function () {
+                  cpk = ""; if (x[0] === who.color) return draw();
+                  run("Saving colour…", F.setColors(m.id, h.id, T.recolor(heatsMap[h.id], who.sid, x[0])));
+                });
+                pk.appendChild(cb);
+              });
+              li.appendChild(pk);
+            }
           }
           if (act && act.key === hk) {
             if (act.k === "renheat") li.appendChild(nameForm("New heat name", h.name, "", function (v) {

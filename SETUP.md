@@ -119,3 +119,7 @@ On a Round, Quarter-final or Semi-final heat Judge 1 sees "How many move up from
 ## Showing heats on the Live page
 
 Judge 1: "Heats shown on the Live page: On" lists every heat that has riders under "Coming up" (names only, no scores). Off by default. Needs the newest `firestore.rules`.
+
+## Changing jersey colours (Admin)
+
+Meets tab > Manage heats: tap the coloured dot beside a rider's name, then tap a new colour. If another rider in that heat already has it, the two swap. Judge 1 can still do the same on the judge screen. No rules change needed.

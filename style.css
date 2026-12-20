@@ -416,3 +416,6 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 .is-coming .coming-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .is-coming .coming-list li { padding: 2px 0; }
 .is-coming .heat-title { margin-bottom: 4px; }
+
+button.cdot-btn { border: 1px solid rgba(128,128,128,.8); padding: 0; cursor: pointer; min-width: 22px; min-height: 22px; width: 22px; height: 22px; border-radius: 50%; }
+.adm-cpick { margin-bottom: 22px; } .adm-cpick .hint { flex-basis: 100%; margin: 0; }
