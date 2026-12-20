@@ -758,7 +758,10 @@
       }
       var st = el("p", "jnote" + (noteBad ? " bad" : ""), note); st.setAttribute("role", "status"); box.appendChild(st);
       if (!heat.surfers.length) box.appendChild(el("p", "hint", isHead() ? "No surfers in this heat yet. Add the first one below." : "No surfers in this heat yet. Judge 1 adds the surfers."));
-      heat.surfers.forEach(function (s) { box.appendChild(surferCard(heat, s)); });
+      // fixed order on the judges' screen (it no longer jumps around as scores come in): red, white, green, blue, black, yellow, then any other colour
+      var CORD = ["red", "white", "green", "blue", "black", "yellow"], corder = function (sv) { var q = CORD.indexOf(sv.color); return q < 0 ? CORD.length : q; };
+      heat.surfers.map(function (sv, i) { return { sv: sv, i: i }; }).sort(function (a, b) { return (corder(a.sv) - corder(b.sv)) || (a.i - b.i); })
+        .forEach(function (x) { box.appendChild(surferCard(heat, x.sv)); });
       if (!closed && isHead()) {
         var addRow = el("div", "jrow jadd"), ai = inputBox("jAddName", "", "Add a surfer (name)"), addGo = function () { addSurfer(ai.value); };
         onEnter(ai, addGo); addRow.appendChild(ai); addRow.appendChild(btn("Add surfer", "", addGo)); box.appendChild(addRow);
