@@ -423,3 +423,23 @@ button.cdot-btn { border: 1px solid rgba(128,128,128,.8); padding: 0; cursor: po
 .inapp { background: #F2B134; color: #1a1a1a; padding: 10px 14px; font-size: 0.95rem; }
 .inapp p { margin: 0 0 8px; } .inapp-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .inapp .btn, .inapp .ghost { min-height: 44px; color: #1a1a1a; border-color: #1a1a1a; background: transparent; }
+
+/* judge screen: clear space between surfers, a thick colour edge on each card, big colour name */
+.jheat .jcard { margin: 0 0 26px; padding: 14px 12px 18px 14px; border: 1px solid var(--line); border-left: 14px solid var(--line); border-radius: 12px; background: var(--card, transparent); box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+.jheat .jcard .nm-btn { font-size: 1.25rem; font-weight: 700; }
+.jheat .jcard .cchip { font-size: 1rem; font-weight: 700; padding: 6px 14px; min-height: 40px; }
+.jheat .jcard .jrow { padding-left: 0; }
+.jheat .jcard[data-colour="white"] { border-left-color: #cfcfcf; }
+.jheat .padsend { font-size: 1.05rem; }
+/* head judge settings, scribe */
+.jset .hint { margin: 4px 0 10px; }
+.jset .jup-row + .jup-row { margin-top: 10px; }
+.jscribe h4 { margin: 8px 0; font-size: 1.1rem; }
+.scribe-nav { padding-left: 0; align-items: center; gap: 14px; }
+.scribe-nav button { min-width: 56px; min-height: 48px; font-size: 1.3rem; }
+.scribe-wave { font-size: 1.3rem; min-width: 6em; text-align: center; }
+.scribe-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.scribe-col { font-size: 1.4rem; letter-spacing: .04em; }
+.scribe-name { color: var(--muted); }
+.scribe-row { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 8px; }
+.scribe-in { font-size: 1.3rem; min-height: 52px; text-align: center; }

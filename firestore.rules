@@ -5,8 +5,8 @@ rules_version = '2';
 // Everyone can READ meets, heats and results. Writing needs a judge login:
 //   - A device logs in by writing its own record in "judges" with the code it typed. The write is only allowed if the code matches
 //     the secret document config/codes (fields: judge, organizer). Nobody can read that document from a browser or the page.
-//   - Seat 1 to 4 = judges 1 to 4. Seat 0 = organizer scoring on their own.
-//   - A judge can only change their own seat's scores. Only seat 1 (or the organizer) can start/finish heats or set a wave for everyone.
+//   - Seat 1 to 4 = judges 1 to 4 (they only score). Seat 0 = head judge (role 'head') or organizer: runs the heats. Seat 5 = scribe (role 'scribe'): types in the scores of judges who judge on paper.
+//   - A judge can only change their own seat's scores. Only the head judge (or organizer) can start/finish heats or set a wave for everyone. The scribe can write any judge's scores.
 //   - Only the organizer can rename heats or delete divisions and heats with riders (Judge 1 can delete an empty, unstarted heat), close, reopen or delete a meet.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -15,6 +15,7 @@ service cloud.firestore {
     function isJudge() { return request.auth != null && exists(/databases/$(database)/documents/judges/$(request.auth.uid)); }
     function isOrganizer() { return isJudge() && judgeDoc().data.role == 'organizer'; }
     function seat() { return judgeDoc().data.seat; }
+    function isHead() { return isJudge() && judgeDoc().data.seat == 0; }  // head judge or organizer
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // the secret codes: nobody can read or write them from the website
@@ -27,10 +28,14 @@ service cloud.firestore {
         return request.auth != null && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['code', 'role', 'seat'])
           && request.resource.data.seat is int
-          && request.resource.data.seat >= 0 && request.resource.data.seat <= 4
+          && request.resource.data.seat >= 0 && request.resource.data.seat <= 5
           && ((request.resource.data.role == 'organizer' && request.resource.data.code == codes().organizer)
-              || (request.resource.data.role == 'judge' && request.resource.data.seat >= 1
-                  && (request.resource.data.code == codes().judge || request.resource.data.code == codes().organizer)));
+              || (request.resource.data.role == 'judge' && request.resource.data.seat >= 1 && request.resource.data.seat <= 4
+                  && (request.resource.data.code == codes().judge || request.resource.data.code == codes().organizer))
+              || (request.resource.data.role == 'head' && request.resource.data.seat == 0
+                  && (request.resource.data.code == codes().head || request.resource.data.code == codes().organizer))
+              || (request.resource.data.role == 'scribe' && request.resource.data.seat == 5
+                  && (request.resource.data.code == codes().scribe || request.resource.data.code == codes().head || request.resource.data.code == codes().organizer)));
       }
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create, update: if validLogin();
@@ -98,12 +103,13 @@ service cloud.firestore {
       function meetOpen() { return getAfter(/databases/$(database)/documents/meets/$(meetId)).data.status != 'closed'; }
 
       allow read: if true;
-      allow create: if isJudge() && seat() <= 1;
+      allow create: if isHead();
       allow update: if isJudge() && (
-        (changed().hasOnly(['title', 'date', 'beach']) && seat() <= 1) ||
-        (changed().hasOnly(['live']) && seat() <= 1) ||
-        (changed().hasOnly(['shareScores']) && request.resource.data.shareScores is bool && seat() <= 1) ||
-        (changed().hasOnly(['published']) && request.resource.data.published is bool && seat() <= 1) ||
+        (changed().hasOnly(['title', 'date', 'beach']) && isHead()) ||
+        (changed().hasOnly(['live']) && isHead()) ||
+        (changed().hasOnly(['shareScores']) && request.resource.data.shareScores is bool && isHead()) ||
+        (changed().hasOnly(['published']) && request.resource.data.published is bool && isHead()) ||
+        (changed().hasOnly(['hideNames']) && request.resource.data.hideNames is bool && isHead()) ||
         isOrganizer());
       allow delete: if isOrganizer();
 
@@ -115,20 +121,24 @@ service cloud.firestore {
 
       match /heats/{heatId} {
         allow read: if true;
-        allow create: if isJudge() && seat() <= 1 && meetOpen();
+        allow create: if isHead() && meetOpen();
         // Judge 1 can delete a heat that is empty and not started; the organizer can delete any heat
-        allow delete: if isOrganizer() || (isJudge() && seat() <= 1 && meetOpen() && resource.data.status == '' && resource.data.s.size() == 0);
+        allow delete: if isOrganizer() || (isHead() && meetOpen() && resource.data.status == '' && resource.data.s.size() == 0);
         allow update: if isJudge() && (
-          // names of surfers: Judge 1 or the organizer
-          (seat() <= 1 && changed().hasOnly(['s'])) ||
+          // the head judge or organizer: names of surfers, official wave scores, heat status
+          (isHead() && changed().hasOnly(['s'])) ||
+          (isHead() && changed().hasOnly(['ov'])) ||
+          (isHead() && changed().hasOnly(['status'])) ||
+          // how many move up from this heat, whether the head moves them by hand
+          (isHead() && changed().hasOnly(['up']) && request.resource.data.up is int && request.resource.data.up >= 1 && request.resource.data.up <= 6) ||
+          (isHead() && changed().hasOnly(['man']) && request.resource.data.man is bool) ||
+          // how many judges' scores a wave needs, and which judges are on paper (the scribe types them in)
+          (isHead() && changed().hasOnly(['min']) && request.resource.data.min is int && request.resource.data.min >= 1 && request.resource.data.min <= 4) ||
+          (isHead() && changed().hasOnly(['paper']) && request.resource.data.paper is list && request.resource.data.paper.size() <= 4) ||
           // a judge's own scores
-          (seat() >= 1 && changed().hasOnly(['j' + string(seat())])) ||
-          // the head judge or organizer: official wave scores, heat status
-          (seat() <= 1 && changed().hasOnly(['ov'])) ||
-          (seat() <= 1 && changed().hasOnly(['status'])) ||
-          // how many move up from this heat, and whether Judge 1 moves them by hand
-          (seat() <= 1 && changed().hasOnly(['up']) && request.resource.data.up is int && request.resource.data.up >= 1 && request.resource.data.up <= 6) ||
-          (seat() <= 1 && changed().hasOnly(['man']) && request.resource.data.man is bool) ||
+          (seat() >= 1 && seat() <= 4 && changed().hasOnly(['j' + string(seat())])) ||
+          // the scribe (and the head judge) can type in any judge's scores
+          ((seat() == 0 || seat() == 5) && changed().hasOnly(['j1', 'j2', 'j3', 'j4'])) ||
           // organizer only: heat and division names, order
           (isOrganizer() && changed().hasOnly(['name', 'division', 'di', 'hi'])));
       }

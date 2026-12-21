@@ -36,6 +36,7 @@
   };
   // One heat document -> the heat as people see it. `seat` (1 to 4) adds that judge's own scores for the judges' screen.
   T.heatView = function (id, h, min, seat) {
+    var hm = Math.floor(+h.min); if (hm >= 1 && hm <= SEATS) min = hm; // the head judge can set how many scores a wave needs for this heat
     var out = { id: id, division: h.division || "", heat: h.name || "", status: h.status || "", di: h.di || 0, hi: h.hi || 0, surfers: [], min: min };
     var sids = Object.keys(h.s || {}).sort(function (a, b) { return (h.s[a].o || 0) - (h.s[b].o || 0) || (a < b ? -1 : 1); }), cmap = T.heatColors(h);
     sids.forEach(function (sid) {
@@ -57,7 +58,7 @@
       }
       var s = { id: sid, row: sid, name: info.n || "", waves: waves, fs: null, color: cmap[sid] || null, pend: pend };
       if (anyJ) s.j = j;
-      if (seat >= 1) { s.all = allRows; s.mine = []; cols[seat - 1].forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
+      if (seat >= 1) { s.all = allRows; s.mine = []; (cols[seat - 1] || []).forEach(function (x) { if (num(x) !== null) s.mine.push(r2(x)); }); s.avg = avg; s.n = n; s.pres = pres; s.fin = ov.slice(0, WAVES).map(function (o) { return typeof o === "number" && o >= 0 ? "set" : o === -2 ? "cnt" : ""; }); var top = -1; for (k = 0; k < WAVES; k++) if (n[k] || avg[k] !== null) top = k; s.avg.length = s.n.length = s.pres.length = top + 1; }
       out.surfers.push(s);
     });
     T.scoreHeat(out);
@@ -258,8 +259,9 @@
   var F = T.fb = {};
   /* ---------- logging in ---------- */
   // The code is checked by the database's own rules; this never stores it on the device.
-  F.login = ready(function (code, seat, organizer) {
-    return Promise.resolve().then(function () { return S.setDoc(ref("judges", uid), { code: String(code), role: organizer ? "organizer" : "judge", seat: seat }); }).then(function () { return F.me(); })
+  F.login = ready(function (code, seat, organizer) { // seat 0 = head judge (or organizer), 1 to 4 = judges, 5 = scribe
+    var role = organizer ? "organizer" : seat === 0 ? "head" : seat === 5 ? "scribe" : "judge";
+    return Promise.resolve().then(function () { return S.setDoc(ref("judges", uid), { code: String(code), role: role, seat: seat }); }).then(function () { return F.me(); })
       .catch(function () { return null; });
   });
   F.me = ready(function () {
@@ -312,6 +314,11 @@
   F.setPublished = ready(function (id, on) { return S.updateDoc(ref("meets", id), { published: !!on }); });
   F.setShare = ready(function (id, on) { return S.updateDoc(ref("meets", id), { shareScores: !!on }); });
   F.setLive = ready(function (id, on) { return S.updateDoc(ref("meets", id), { live: !!on }); });
+  F.setMin = ready(function (meetId, heatId, n) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { min: n }); });
+  F.setPaper = ready(function (meetId, heatId, arr) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { paper: arr }); });
+  F.setHideNames = ready(function (id, on) { return S.updateDoc(ref("meets", id), { hideNames: !!on }); });
+  // The scribe types in scores for judges on paper. upd = { "3.sid": [scores...] }: one write for the whole wave.
+  F.setPaperScores = ready(function (meetId, heatId, upd) { var u = {}; Object.keys(upd).forEach(function (k) { u["j" + k] = upd[k]; }); return S.updateDoc(ref("meets", meetId, "heats", heatId), u); });
   F.setUp = ready(function (meetId, heatId, up) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { up: up }); });
   F.setMan = ready(function (meetId, heatId, on) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { man: !!on }); });
   F.setStatus = ready(function (meetId, heatId, status) { return S.updateDoc(ref("meets", meetId, "heats", heatId), { status: status }); });

@@ -68,8 +68,8 @@
       var ol = el("ol", "adm-steps");
       ["Sign-ups tab: check the list, add anyone who shows up at the beach, then tap Create heats.",
        "Meets tab: look over the heat board. Fix names or move riders before the meet starts (never in a heat that is live).",
-       "Each judge opens the Judges page on their own phone and logs in. Judge 1 first.",
-       "During the meet Judge 1 taps Heat is Live, then Heat is over. The best riders move up by themselves.",
+       "The head judge and each judge open the Judges page (link at the bottom of the site) on their own phone and log in. The head judge first.",
+       "During the meet the head judge taps Heat is Live, then Heat is over. The best riders move up by themselves.",
        "When everything is done, close the meet (Meets tab) to publish the results."
       ].forEach(function (t) { ol.appendChild(el("li", null, t)); });
       guide.appendChild(ol);
@@ -126,7 +126,7 @@
     }
     function testPanel() {
       var c = el("section", "panel adm-test"); c.appendChild(el("h3", "heat-title", "Test meet (testing only)"));
-      c.appendChild(el("p", "sub", "Makes a meet called TEST with made-up riders in every division and builds the heats. It is hidden from the public Live and Results pages. On the Judge page, log in as Solo (add ?solo=1) to run it; the Auto-score button fills in random scores."));
+      c.appendChild(el("p", "sub", "Makes a meet called TEST with made-up riders in every division and builds the heats. It is hidden from the public Live and Results pages. On the Judge page, log in as Solo (add ?solo=1 and use the head judge code) to run it; the Auto-score button fills in random scores."));
       var w = el("div", "field"), l = el("label", null, "Riders per division"), sel = el("select");
       [[6, "Small: 6 per division (48 riders)"], [12, "Realistic: 12 per division (96 riders)"], [24, "Full quarter-finals: 24 per division (192 riders)"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (+o[0] === testSize) op.selected = true; sel.appendChild(op); });
       sel.addEventListener("change", function () { testSize = parseInt(sel.value, 10); }); w.appendChild(l); w.appendChild(sel); c.appendChild(w);
@@ -466,7 +466,7 @@
           row.appendChild(tap("Close meet", "close:" + m.id, function () {
             run("Closing…", once(m.id).then(function (map) {
               var hs = Object.keys(map).map(function (k) { return map[k]; });
-              if (hs.some(function (h) { return h.status === "live"; })) throw bad("A heat is still live. Ask Judge 1 to set it to Heat is over first.");
+              if (hs.some(function (h) { return h.status === "live"; })) throw bad("A heat is still live. Ask the head judge to set it to Heat is over first.");
               var snap = T.publicMeet(Object.assign({ id: m.id }, m), map), issues = [];
               if (!snap.divisions.length) throw bad("Nothing has been scored in this meet yet.");
               var waiting = hs.filter(function (h) { return !h.status && h.s && Object.keys(h.s).length; }).length;

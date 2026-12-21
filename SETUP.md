@@ -127,3 +127,13 @@ Meets tab > Manage heats: tap the coloured dot beside a rider's name, then tap a
 ## Instagram and other in-app browsers
 
 Pages opened inside Instagram's small browser show a yellow bar asking people to open the page in their normal browser (Android also gets an "Open in Chrome" button). In those browsers the site also keeps its data in memory instead of IndexedDB, which is where they tend to hang. No rules change needed.
+
+
+## Head judge, judges and scribe (new)
+
+- **Head judge** (seat 0) runs the heat: starts and ends heats, adds surfers, colours, how many move up, final scores, and the switches. They do not score. **Judges 1 to 4** only score. **Scribe** types in the scores of judges who judge on paper.
+- Add two more fields in Firebase, Firestore > `config` > `codes`: **`head`** (the head judge's code) and **`scribe`** (the scribe's code), both type string, next to `judge` and `organizer`. Then publish the newest `firestore.rules`. The organizer code also works for the head judge and scribe logins.
+- Head panel per heat: **Scores needed for a wave to count** (1 to 4, default 4) and **Judges on paper** (tick J1 to J4). The scribe sees a grid (one box per paper judge, per rider, per wave); the head judge can also use it with **Type in paper scores here**.
+- **Judges see surfer names: Names and colours / Colours only** is a meet switch the head judge can flip any time. The scribe follows it. It hides names on the judges' phones only; the public Live page still shows names.
+- Judges now have a thick colour edge on each rider and more space between riders; the Send button names the colour.
+- The Judges link moved from the top menu to the footer, next to Admin.
