@@ -419,3 +419,7 @@ button.cchip { cursor: pointer; } span.cchip { border-color: transparent; paddin
 
 button.cdot-btn { border: 1px solid rgba(128,128,128,.8); padding: 0; cursor: pointer; min-width: 22px; min-height: 22px; width: 22px; height: 22px; border-radius: 50%; }
 .adm-cpick { margin-bottom: 22px; } .adm-cpick .hint { flex-basis: 100%; margin: 0; }
+
+.inapp { background: #F2B134; color: #1a1a1a; padding: 10px 14px; font-size: 0.95rem; }
+.inapp p { margin: 0 0 8px; } .inapp-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.inapp .btn, .inapp .ghost { min-height: 44px; color: #1a1a1a; border-color: #1a1a1a; background: transparent; }

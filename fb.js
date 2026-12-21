@@ -239,9 +239,10 @@
       S = m[1]; var app = m[0].initializeApp(cfg);
       // Keep a copy on the device, so scores typed with no signal wait there and are sent when the signal comes back (even after a reload).
       var fsOpts = { experimentalAutoDetectLongPolling: true }; db = null;
-      try { if (S.persistentLocalCache) { var lc = {}; if (S.persistentMultipleTabManager) lc.tabManager = S.persistentMultipleTabManager(); db = S.initializeFirestore(app, Object.assign({ localCache: S.persistentLocalCache(lc) }, fsOpts)); } } catch (e) { db = null; }
+      var inApp = /Instagram|FBAN|FBAV|FB_IAB|TikTok|Snapchat|MicroMessenger|Line\//i.test(navigator.userAgent || ""); // in-app browsers often break IndexedDB, so keep things in memory there
+      try { if (!inApp && S.persistentLocalCache) { var lc = {}; if (S.persistentMultipleTabManager) lc.tabManager = S.persistentMultipleTabManager(); db = S.initializeFirestore(app, Object.assign({ localCache: S.persistentLocalCache(lc) }, fsOpts)); } } catch (e) { db = null; }
       if (!db) db = S.initializeFirestore(app, fsOpts);
-      auth = m[2].getAuth(app);
+      try { auth = inApp && m[2].initializeAuth && m[2].inMemoryPersistence ? m[2].initializeAuth(app, { persistence: m[2].inMemoryPersistence }) : m[2].getAuth(app); } catch (e) { auth = m[2].getAuth(app); }
       return new Promise(function (resolve, reject) {
         var done = false;
         m[2].onAuthStateChanged(auth, function (u) { if (u && !done) { done = true; uid = u.uid; resolve(); } });

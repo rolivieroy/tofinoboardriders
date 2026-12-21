@@ -123,3 +123,7 @@ Judge 1: "Heats shown on the Live page: On" lists every heat that has riders und
 ## Changing jersey colours (Admin)
 
 Meets tab > Manage heats: tap the coloured dot beside a rider's name, then tap a new colour. If another rider in that heat already has it, the two swap. Judge 1 can still do the same on the judge screen. No rules change needed.
+
+## Instagram and other in-app browsers
+
+Pages opened inside Instagram's small browser show a yellow bar asking people to open the page in their normal browser (Android also gets an "Open in Chrome" button). In those browsers the site also keeps its data in memory instead of IndexedDB, which is where they tend to hang. No rules change needed.

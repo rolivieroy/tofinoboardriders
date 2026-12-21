@@ -337,6 +337,29 @@
     });
     syncWho();
   }
+  // Instagram and other in-app browsers can stop the site from loading: ask people to open it in their normal browser.
+  (function () {
+    var ua = navigator.userAgent || "";
+    if (!/Instagram|FBAN|FBAV|FB_IAB|TikTok|Snapchat|MicroMessenger|Line\//i.test(ua)) return;
+    try { if (sessionStorage.getItem("tbc:ibx")) return; } catch (e) {}
+    function build() {
+      var bar = document.createElement("div"); bar.className = "inapp"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Open in your browser");
+      var t = document.createElement("p"); t.innerHTML = "<strong>For the best experience, open this page in your browser.</strong> ";
+      var android = /Android/i.test(ua), how = document.createElement("span");
+      how.textContent = android ? "Tap the menu (⋮ or ⋯), then Open in Chrome / Open in browser." : "Tap the menu (⋯) or the compass icon, then Open in Safari / Open in browser.";
+      t.appendChild(how); bar.appendChild(t);
+      var row = document.createElement("div"); row.className = "inapp-row";
+      if (android) { var a = document.createElement("a"); a.className = "btn small"; a.textContent = "Open in Chrome";
+        a.href = "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=https;package=com.android.chrome;end"; row.appendChild(a); }
+      var c = document.createElement("button"); c.type = "button"; c.className = "ghost small"; c.textContent = "Copy link";
+      c.addEventListener("click", function () { var u = location.href; (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { c.textContent = "Copied. Paste it in your browser"; }, function () { c.textContent = "Press and hold the address to copy"; }); });
+      row.appendChild(c);
+      var x = document.createElement("button"); x.type = "button"; x.className = "ghost small"; x.textContent = "Dismiss";
+      x.addEventListener("click", function () { bar.remove(); try { sessionStorage.setItem("tbc:ibx", "1"); } catch (e) {} }); row.appendChild(x);
+      bar.appendChild(row); document.body.insertBefore(bar, document.body.firstChild);
+    }
+    if (document.body) build(); else document.addEventListener("DOMContentLoaded", build);
+  })();
   window.TBC_UI = { el: el, $: $, tabRow: tabRow, heatList: heatList, badge: badge, loadingBox: loadingBox, showLoading: showLoading, showMessage: showMessage,
     fmtDate: fmtDate, shortDate: shortDate, score: score, WAIVER: WAIVER, memGet: memGet, memSet: memSet, CONFIG: CONFIG };
 })();
