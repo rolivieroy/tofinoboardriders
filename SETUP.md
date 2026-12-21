@@ -29,9 +29,9 @@ Replace the files in the GitHub repo with the ones in this folder (new: `fb.js`,
 1. Open judge.html, tap Organizer, wrong code gives an error, right code logs in.
 2. New meet > heat QF1 > add 3 surfers.
 3. On 4 phones open judge.html?seat=1 .. ?seat=4 and log in with the judges' code.
-4. Judge 1 sets the heat Live. Judges 2-4 see it say Live and no status buttons.
+4. The head judge sets the heat Live. The judges see it say Live and have no status buttons.
 5. Each judge scores Wave 1 for one surfer. Open live.html: nothing official until the 4th judge has scored, then the average appears within a second or two.
-6. Judge 1: tap a wave > "Set for all judges" overrides it.
+6. The head judge: tap a wave > "Set for all judges" overrides it.
 7. Finish the heat; results.html shows it. Close the meet (organizer); reload results.html, still there. Reopen, then delete the test meet.
 8. Menu: the Live tab appears only while a heat is live.
 
@@ -64,7 +64,7 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 
 ## Latest changes (rules must be republished: adds `presence`)
 - Scores typed with no signal wait on the phone and are sent when the signal returns. The dot at the top says "Not saved yet (N). Keep this page open" until they are sent.
-- A wave counts only when all 4 judges have scored it. If a judge is missing, Judge 1 taps **Count the N scores in** (twice, with a warning) to use the average of the scores that are in.
+- A wave counts only when all 4 judges have scored it. If a judge is missing, The head judge taps **Count the N scores in** (twice, with a warning) to use the average of the scores that are in.
 - Every judge sees which judges are connected ("All 4 judges connected" / "Connected: you (judge 2), judges 1, 4. Not connected: judge 3.").
 - Admin: Closing a meet warns about heats never run or riders without scores. **Results PDF** on a closed meet opens the print dialog (choose Save as PDF). Reopen asks for a second tap.
 - Solo testing is only on the Judges page when the address ends in `?solo=1`.
@@ -72,19 +72,19 @@ Admin > Sign-ups: drag names between divisions, Add rider (walk-ins), Create hea
 - The Old results import and Apps Script leftovers were removed.
 
 ## Changing a score after the heat is over
-If Judge 1 (or another judge) changes a score in a finished heat and that changes who is in the top 2, Judge 1's phone updates the next round by itself: the rider who is no longer in the top 2 is removed and the new one is added, as long as that next heat has not started. If it has started, a yellow notice says so and nothing is changed (fix it in Admin). This happens while Judge 1's page is open, so keep Judge 1's phone on the Judges page.
+If the head judge (or a judge) changes a score in a finished heat and that changes who is in the top 2, the head judge's phone updates the next round by itself: the rider who is no longer in the top 2 is removed and the new one is added, as long as that next heat has not started. If it has started, a yellow notice says so and nothing is changed (fix it in Admin). This happens while the head judge's page is open, so keep the head judge's phone on the Judges page.
 
 ## Setting a finished heat back to Live or Waiting
-The riders who moved up from it are taken out of the next round, as long as that next heat has not started (if it has, nobody is removed there and Judge 1 is told). Setting it to Heat is over again moves the current top 2 up. Riders you placed directly in a later round are not touched.
+The riders who moved up from it are taken out of the next round, as long as that next heat has not started (if it has, nobody is removed there and the head judge is told). Setting it to Heat is over again moves the current top 2 up. Riders you placed directly in a later round are not touched.
 
 ## Scores changed after a wave was counted
-"Count the N scores in" now keeps following the judges: if a judge changes a score later, or the missing judge scores, the wave updates. A number Judge 1 typed with "Use my score as the final score" stays fixed on purpose; the wave says "final set by Judge 1", and tapping it shows **Use the judges' average again**.
+"Count the N scores in" now keeps following the judges: if a judge changes a score later, or the missing judge scores, the wave updates. A number the head judge typed with "Use my score as the final score" stays fixed on purpose; the wave says "final set by the head judge", and tapping it shows **Use the judges' average again**.
 
 ## Adding a Round of 16 heat on the day
-On the Judges page (Judge 1 or Solo), **+ Round of 16 heat** shows a list of Round of 16 Heat 1 to 16 that are not in the division yet. There is no free-text heat name any more. These heats sort before the quarter-finals, and their top 2 move up like any other round. Heats made by Create heats keep the name "Round 1 Heat n".
+On the Judges page (head judge or Solo), **+ Round of 16 heat** shows a list of Round of 16 Heat 1 to 16 that are not in the division yet. There is no free-text heat name any more. These heats sort before the quarter-finals, and their top 2 move up like any other round. Heats made by Create heats keep the name "Round 1 Heat n".
 
 ## Jersey colours and the Live badge
-- Each rider in a heat gets a jersey colour: yellow, red, blue, white, green, black, pink, orange (in that order). Judge 1 taps the colour chip on a rider to change it; if someone else has that colour, the two swap. Once a heat is live the colours are saved, so they stay put if a rider is removed. Colours show on the Judges page, the public Live page and the Admin heat board.
+- Each rider in a heat gets a jersey colour: yellow, red, blue, white, green, black, pink, orange (in that order). The head judge taps the colour chip on a rider to change it; if someone else has that colour, the two swap. Once a heat is live the colours are saved, so they stay put if a rider is removed. Colours show on the Judges page, the public Live page and the Admin heat board.
 - While a heat is live, the Live tab in the menu is red with a pulsing dot, also when you are on the Live page. Spectators see "Wave N: x of 4 judges in" under a rider while judges are scoring (never the scores or total until the wave counts).
 - No rules change is needed for these.
 
@@ -112,17 +112,17 @@ A test meet never shows on the public Live or Results pages, and it does not tur
 
 - **Keeping waivers outside Firebase:** Admin > Waivers > **Save all as PDF** (every waiver of the picked meet, one page each with the wording, details, date and signature) or **View > Print / save this waiver as PDF** for one. In the print window choose "Save as PDF" as the destination. Keep the file somewhere safe. In BC the limitation period does not run while someone is under 19, so keep waivers for riders under 19 until at least two years after they turn 19, and adult waivers for at least two years (many clubs keep them longer). Check your insurer's rule.
 
-## Moving riders up (Judge 1)
+## Moving riders up (head judge)
 
-On a Round, Quarter-final or Semi-final heat Judge 1 sees "How many move up from this heat?" (1 to 4, default 2). For a heat judged on paper, open "Pick who moves up by hand", tick the riders and tap "Move ticked riders up". After that, scores no longer move anyone from that heat ("Go back to automatic" undoes this). Needs the newest `firestore.rules`.
+On a Round, Quarter-final or Semi-final heat The head judge sees "How many move up from this heat?" (1 to 4, default 2). For a heat judged on paper, open "Pick who moves up by hand", tick the riders and tap "Move ticked riders up". After that, scores no longer move anyone from that heat ("Go back to automatic" undoes this). Needs the newest `firestore.rules`.
 
 ## Showing heats on the Live page
 
-Judge 1: "Heats shown on the Live page: On" lists every heat that has riders under "Coming up" (names only, no scores). Off by default. Needs the newest `firestore.rules`.
+The head judge: "Heats shown on the Live page: On" lists every heat that has riders under "Coming up" (names only, no scores). Off by default. Needs the newest `firestore.rules`.
 
 ## Changing jersey colours (Admin)
 
-Meets tab > Manage heats: tap the coloured dot beside a rider's name, then tap a new colour. If another rider in that heat already has it, the two swap. Judge 1 can still do the same on the judge screen. No rules change needed.
+Meets tab > Manage heats: tap the coloured dot beside a rider's name, then tap a new colour. If another rider in that heat already has it, the two swap. The head judge can still do the same on the judge screen. No rules change needed.
 
 ## Instagram and other in-app browsers
 
@@ -137,3 +137,6 @@ Pages opened inside Instagram's small browser show a yellow bar asking people to
 - **Judges see surfer names: Names and colours / Colours only** is a meet switch the head judge can flip any time. The scribe follows it. It hides names on the judges' phones only; the public Live page still shows names.
 - Judges now have a thick colour edge on each rider and more space between riders; the Send button names the colour.
 - The Judges link moved from the top menu to the footer, next to Admin.
+
+- **Heat settings** (head judge): one menu per heat with scores needed, paper judges and how many move up. **Meet settings** holds the switches and Edit meet details.
+- **Scribe:** each rider has their own wave number and Save button. Clear a box and Save to remove that judge's last score.

@@ -176,7 +176,7 @@
     try { var sm = /[?&]seat=([0-5])\b/.exec(location.search); if (sm) { seat = parseInt(sm[1], 10); seatPicked = true; } } catch (e) {}
     if (!seatPicked) { var ls = store("tbc:seat"); if (/^[0-5]$/.test(ls || "")) { seat = parseInt(ls, 10); seatPicked = true; } }
     var SAVE_ERR = "Not saved. Check your connection and try again.";
-    var TIP_HEAD = ["Pick the division and the heat.", "Check the names. Tap a name to fix it, or add a surfer.", "Tap Heat is Live when the heat starts.", "Judges type their scores on the number pad.", "Tap Heat is over when the heat ends. The best riders move up by themselves."];
+    var TIP_HEAD = ["Pick the division and the heat.", "Check the names. Tap a name to fix it, or add a surfer.", "Tap Heat is Live when the heat starts.", "Judges type their scores on the number pad. For judges on paper, open Heat settings, tick them, and the scribe types their scores.", "Tap Heat is over when the heat ends. The best riders move up by themselves."];
     var TIP_JUDGE = ["The heat opens by itself when the head judge makes it live.", "Tap a surfer, type the score on the number pad, then tap Send.", "Made a mistake? Tap Undo right after, or tap the wave to fix it."];
     var adding = null, addErr = "", advMsg = "", solo = false; // solo: one device is the whole panel (for testing); its scores count as the official ones straight away
     function seatName() { return solo ? "Solo (testing)" : seat === 0 ? "Head judge" : seat === 5 ? "Scribe" : "Judge " + seat; }
@@ -350,10 +350,12 @@
         box.appendChild(tabRow(open.map(function (x) { return { id: x.id, label: x.title, sub: shortDate(x.date) }; }), pick.meet, "Meets", function (id) { pick.meet = id; pick.div = ""; pick.heat = ""; editing = null; draw(); }));
         box.appendChild(el("p", "when", [fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
       } else box.appendChild(el("p", "when", [m.title, fmtDate(m.date), m.beach].filter(Boolean).join(" · ")));
-      if (isHead()) { var hnOn = !!m.hideNames, hb = el("button", "ghost small", "Judges see surfer names: " + (hnOn ? "Colours only" : "Names and colours")); hb.type = "button"; hb.addEventListener("click", function () { track(F.setHideNames(pick.meet, !hnOn)); }); box.appendChild(hb); }
-      if (isHead()) { var shOn = !!m.shareScores, sb = el("button", "ghost small", "Judges see each other's scores: " + (shOn ? "On" : "Off")); sb.type = "button"; sb.addEventListener("click", function () { track(F.setShare(pick.meet, !shOn)); }); box.appendChild(sb); }
-      if (isHead()) { var pbOn = !!m.published, pb = el("button", "ghost small", "Heats shown on the Live page: " + (pbOn ? "On" : "Off")); pb.type = "button"; pb.addEventListener("click", function () { track(F.setPublished(pick.meet, !pbOn)); }); box.appendChild(pb); }
-      if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); box.appendChild(eb); }
+      var ms = el("details", "jmenu"); ms.appendChild(el("summary", null, "Meet settings"));
+      if (isHead()) { var hnOn = !!m.hideNames, hb = el("button", "ghost small", "Judges see surfer names: " + (hnOn ? "Colours only" : "Names and colours")); hb.type = "button"; hb.addEventListener("click", function () { track(F.setHideNames(pick.meet, !hnOn)); }); ms.appendChild(hb); }
+      if (isHead()) { var shOn = !!m.shareScores, sb = el("button", "ghost small", "Judges see each other's scores: " + (shOn ? "On" : "Off")); sb.type = "button"; sb.addEventListener("click", function () { track(F.setShare(pick.meet, !shOn)); }); ms.appendChild(sb); }
+      if (isHead()) { var pbOn = !!m.published, pb = el("button", "ghost small", "Heats shown on the Live page: " + (pbOn ? "On" : "Off")); pb.type = "button"; pb.addEventListener("click", function () { track(F.setPublished(pick.meet, !pbOn)); }); ms.appendChild(pb); }
+      if (isHead()) { var eb = el("button", "ghost small", "Edit meet details"); eb.type = "button"; eb.addEventListener("click", function () { form = { mode: "edit" }; draw(); }); ms.appendChild(eb); }
+      if (isHead()) box.appendChild(ms);
       var picking = isHead() || pickerOpen;
       if (!picking) { // judges 2 to 4 see just the heat they are scoring
         var cur = el("div", "jnow"); cur.appendChild(el("span", null, d.name + " · " + h.heat));
@@ -717,7 +719,7 @@
     }
 
     // ---- head judge: heat settings (scores needed per wave, which judges are on paper) ----
-    var scribeFor = "", scribeOn = false, scribeWave = -1, scribeVals = {}, scribeNote = "", scribeBad = false;
+    var heatSetOpen = "", scribeFor = "", scribeOn = false, scribeVals = {}, scribeNote = "", scribeBad = false;
     function headPanel(heat) {
       var raw = heats[pick.heat] || {}, paper = (raw.paper || []).filter(function (q) { return q >= 1 && q <= 4; }), box = el("div", "jup jset");
       var row = el("div", "jup-row"); row.appendChild(el("strong", null, "Scores needed for a wave to count"));
@@ -729,6 +731,8 @@
       });
       row.appendChild(seg); box.appendChild(row);
       box.appendChild(el("p", "hint", "A wave is averaged once this many judges have scored it. Use 3 when a heat only has 3 judges."));
+      var here = judgesHere(), around = [1, 2, 3, 4].filter(function (q) { return paper.indexOf(q) >= 0 || here[q]; }).length;
+      if (heat.status === "live" && heat.min > around) box.appendChild(el("p", "hint bad", "Only " + around + " judge" + (around === 1 ? " is" : "s are") + " connected or on paper, so waves need " + heat.min + " scores and will not count by themselves. Lower the number, or use Count the scores in."));
       var r2w = el("div", "jup-row"); r2w.appendChild(el("strong", null, "Judges on paper (the scribe types their scores)"));
       var pseg = el("div", "seg"); pseg.setAttribute("role", "group"); pseg.setAttribute("aria-label", "Judges on paper");
       [1, 2, 3, 4].forEach(function (q) {
@@ -748,23 +752,27 @@
       var CORD = ["red", "white", "green", "blue", "black", "yellow"], co = function (sv) { var q = CORD.indexOf(sv.color); return q < 0 ? CORD.length : q; };
       return list.map(function (sv, i) { return { sv: sv, i: i }; }).sort(function (a, b) { return (co(a.sv) - co(b.sv)) || (a.i - b.i); }).map(function (x) { return x.sv; });
     }
+    var scribeWaves = {};
     function scribePanel(heat) {
-      if (scribeFor !== pick.heat) { scribeFor = pick.heat; scribeWave = -1; scribeNote = ""; scribeBad = false; }
+      if (scribeFor !== pick.heat) { scribeFor = pick.heat; scribeNote = ""; scribeBad = false; }
       var raw = heats[pick.heat] || {}, paper = (raw.paper || []).filter(function (q) { return q >= 1 && q <= 4; }).sort(), box = el("div", "jscribe");
       box.appendChild(el("h4", null, "Paper scores"));
-      if (!paper.length) { box.appendChild(el("p", "hint", "No paper judges are marked for this heat yet. The head judge ticks them under “Judges on paper”.")); return box; }
-      var got = function (sid, q) { return ((raw["j" + q] || {})[sid] || []); }, rs = heat.surfers;
-      if (scribeWave < 0) { var lo = 99; rs.forEach(function (x) { paper.forEach(function (q) { lo = Math.min(lo, got(x.id, q).length); }); }); scribeWave = lo === 99 ? 0 : lo; }
-      var w = scribeWave, nav = el("div", "jrow scribe-nav");
-      nav.appendChild(btn("−", "ghost", function () { if (scribeWave > 0) { scribeWave--; renderHeat(); } }));
-      nav.appendChild(el("strong", "scribe-wave", "Wave " + (w + 1)));
-      nav.appendChild(btn("+", "ghost", function () { if (scribeWave < 14) { scribeWave++; renderHeat(); } }));
-      box.appendChild(nav);
-      box.appendChild(el("p", "hint", "Type each paper judge's score for this wave, then tap Save. Leave a box empty if there is no score."));
-      byColour(rs).forEach(function (x) {
-        var card = el("div", "jcard scribe-card"), ci = x.color && T.colorInfo(x.color); if (ci) card.style.borderLeftColor = ci.hex;
+      if (!paper.length) { box.appendChild(el("p", "hint", "No paper judges are marked for this heat yet. The head judge ticks them under Heat settings.")); return box; }
+      box.appendChild(el("p", "hint", "Each rider has their own wave number. Type the paper judges' scores for that wave, then tap that rider's Save. Clear a box and Save to remove the last score."));
+      var got = function (sid, q) { return ((raw["j" + q] || {})[sid] || []); };
+      var sv = el("p", "jnote" + (scribeBad ? " bad" : ""), scribeNote); sv.setAttribute("role", "status"); box.appendChild(sv);
+      byColour(heat.surfers).forEach(function (x) {
+        var card = el("div", "jcard scribe-card"), ci = x.color && T.colorInfo(x.color); if (ci) { card.style.borderLeftColor = ci.hex; card.setAttribute("data-colour", ci.id); }
+        var wk = pick.heat + "|" + x.id, w = scribeWaves[wk];
+        if (w == null) { w = 99; paper.forEach(function (q) { w = Math.min(w, got(x.id, q).length); }); }
+        w = Math.max(0, Math.min(14, w));
         var head = el("div", "scribe-who"); head.appendChild(el("strong", "scribe-col", colName(x.color)));
         if (!hideNow()) head.appendChild(el("span", "scribe-name", x.name)); card.appendChild(head);
+        var nav = el("div", "jrow scribe-nav");
+        nav.appendChild(btn("−", "ghost", function () { if (w > 0) { scribeWaves[wk] = w - 1; renderHeat(); } }));
+        nav.appendChild(el("strong", "scribe-wave", "Wave " + (w + 1)));
+        nav.appendChild(btn("+", "ghost", function () { if (w < 14) { scribeWaves[wk] = w + 1; renderHeat(); } }));
+        card.appendChild(nav);
         paper.forEach(function (q) {
           var key = pick.heat + "|" + w + "|" + x.id + "|" + q, have = got(x.id, q)[w], row = el("label", "scribe-row");
           row.appendChild(el("span", null, "Judge " + q));
@@ -774,24 +782,29 @@
           inp.addEventListener("input", function () { scribeVals[key] = inp.value; });
           row.appendChild(inp); card.appendChild(row);
         });
+        card.appendChild(btn("Save " + colName(x.color) + " wave " + (w + 1), "padsend", function () {
+          var upd = {}, bad = "", done = [], removed = 0;
+          paper.forEach(function (q) {
+            var key = pick.heat + "|" + w + "|" + x.id + "|" + q, t = scribeVals[key], arr = got(x.id, q).slice();
+            if (t == null) return; // untouched box: leave as it is
+            if (String(t).trim() === "") { // an emptied box removes that judge's score, only if it is their last one
+              if (typeof arr[w] !== "number") return;
+              if (w !== arr.length - 1) { bad = bad || "Judge " + q + " has later waves for " + colName(x.color) + ", so wave " + (w + 1) + " cannot be removed. Change its score instead."; return; }
+              arr.length = w; upd[q + "." + x.id] = arr; removed++; return;
+            }
+            var n = parseScore(t); if (n === null) { bad = bad || "“" + t + "” is not a score from 0 to 10 (judge " + q + ")."; return; }
+            if (w > arr.length) { bad = bad || "Judge " + q + " has no wave " + w + " for " + colName(x.color) + " yet. Go back one wave first."; return; }
+            if (arr[w] === n) return; arr[w] = n; upd[q + "." + x.id] = arr; done.push("J" + q + " " + score(n));
+          });
+          if (bad) { scribeNote = bad; scribeBad = true; return renderHeat(); }
+          if (!done.length && !removed) { scribeNote = "Nothing new to save for " + colName(x.color) + " wave " + (w + 1) + "."; scribeBad = false; return renderHeat(); }
+          scribeNote = "Saved " + colName(x.color) + " wave " + (w + 1) + (done.length ? ": " + done.join(", ") : "") + (removed ? (done.length ? ". " : ": ") + removed + " score" + (removed > 1 ? "s" : "") + " removed" : "") + ".";
+          scribeBad = false;
+          Object.keys(scribeVals).forEach(function (k) { if (k.indexOf(pick.heat + "|" + w + "|" + x.id + "|") === 0) delete scribeVals[k]; });
+          scribeWaves[wk] = removed && !done.length ? w : Math.min(14, w + 1); track(F.setPaperScores(pick.meet, pick.heat, upd));
+        }));
         box.appendChild(card);
       });
-      var sv = el("p", "jnote" + (scribeBad ? " bad" : ""), scribeNote); sv.setAttribute("role", "status"); box.appendChild(sv);
-      box.appendChild(btn("Save wave " + (w + 1), "padsend", function () {
-        var upd = {}, bad = "", count = 0;
-        rs.forEach(function (x) { paper.forEach(function (q) {
-          var key = pick.heat + "|" + w + "|" + x.id + "|" + q, t = scribeVals[key]; if (t == null || String(t).trim() === "") return;
-          var n = parseScore(t); if (n === null) { bad = bad || "“" + t + "” is not a score from 0 to 10 (" + colName(x.color) + ", judge " + q + ")."; return; }
-          var arr = (upd[q + "." + x.id] || got(x.id, q)).slice();
-          if (w > arr.length) { bad = bad || "Judge " + q + " has no wave " + w + " for " + colName(x.color) + " yet. Enter wave " + (arr.length + 1) + " first."; return; }
-          if (arr[w] === n) return; arr[w] = n; upd[q + "." + x.id] = arr; count++;
-        }); });
-        if (bad) { scribeNote = bad; scribeBad = true; return renderHeat(); }
-        if (!count) { scribeNote = "Nothing new to save for wave " + (w + 1) + "."; scribeBad = false; return renderHeat(); }
-        scribeNote = "Saved " + count + " score" + (count > 1 ? "s" : "") + " for wave " + (w + 1) + "."; scribeBad = false;
-        Object.keys(scribeVals).forEach(function (k) { if (k.indexOf(pick.heat + "|" + w + "|") === 0) delete scribeVals[k]; });
-        scribeWave = Math.min(14, w + 1); track(F.setPaperScores(pick.meet, pick.heat, upd));
-      }));
       return box;
     }
     function renderHeat() {
@@ -826,8 +839,12 @@
         });
         box.appendChild(seg);
       }
-      if (isHead() && !closed && heats && heats[pick.heat]) box.appendChild(headPanel(heat));
-      if (isHead() && !closed && heats && heats[pick.heat] && /round|quarter|semi/i.test(heat.heat)) box.appendChild(upPanel(heat));
+      if (isHead() && !closed && heats && heats[pick.heat]) {
+        var rawH = heats[pick.heat], pp = (rawH.paper || []).filter(function (q) { return q >= 1 && q <= 4; }), hsm = el("details", "jmenu jheatset"), isRound = /round|quarter|semi/i.test(heat.heat);
+        hsm.open = heatSetOpen === pick.heat; hsm.addEventListener("toggle", function () { heatSetOpen = hsm.open ? pick.heat : ""; });
+        hsm.appendChild(el("summary", null, "Heat settings · " + heat.min + " scores needed" + (pp.length ? " · paper: J" + pp.join(", J") : "") + (isRound ? " · top " + (Math.max(1, Math.min(6, Math.floor(+rawH.up) || 2))) + " move up" : "")));
+        hsm.appendChild(headPanel(heat)); if (isRound) hsm.appendChild(upPanel(heat)); box.appendChild(hsm);
+      }
       var tm = meetById(pick.meet);
       if (solo && tm && tm.test && !closed && heat.surfers.length) { // testing only: random scores for the whole heat
         box.appendChild(btn("Auto-score this heat (test)", "ghost small", function () {
