@@ -140,3 +140,7 @@ Pages opened inside Instagram's small browser show a yellow bar asking people to
 
 - **Heat settings** (head judge): one menu per heat with scores needed, paper judges and how many move up. **Meet settings** holds the switches and Edit meet details.
 - **Scribe:** each rider has their own wave number and Save button. Clear a box and Save to remove that judge's last score.
+
+## Jersey colour order
+
+Colours are handed out in the same order as the paper sheets: red, white, green, blue, black, yellow, then pink and orange. A heat of 3 gets red, white, green. Heats that are already live keep the colours they have.

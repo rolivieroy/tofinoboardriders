@@ -18,9 +18,9 @@
 
   /* ---------- scoring (best two waves added) ---------- */
   /* ---------- jersey colours: who is who without names ---------- */
-  T.COLORS = [["yellow", "Yellow", "#F2B21E"], ["red", "Red", "#D4402B"], ["blue", "Blue", "#2A6FDB"], ["white", "White", "#F5F5F5"], ["green", "Green", "#2E9E4F"], ["black", "Black", "#1B1B1B"], ["pink", "Pink", "#F08CB4"], ["orange", "Orange", "#F27D21"]];
+  T.COLORS = [["red", "Red", "#D4402B"], ["white", "White", "#F5F5F5"], ["green", "Green", "#2E9E4F"], ["blue", "Blue", "#2A6FDB"], ["black", "Black", "#1B1B1B"], ["yellow", "Yellow", "#F2B21E"], ["pink", "Pink", "#F08CB4"], ["orange", "Orange", "#F27D21"]];
   T.colorInfo = function (id) { for (var i = 0; i < T.COLORS.length; i++) if (T.COLORS[i][0] === id) return { id: id, name: T.COLORS[i][1], hex: T.COLORS[i][2] }; return null; };
-  // Colour of every rider in a heat doc: a saved colour (c) stays; riders without one take the first free colour in order (yellow, red, ...).
+  // Colour of every rider in a heat doc: a saved colour (c) stays; riders without one take the first free colour in order (red, white, green, blue, black, yellow, pink, orange).
   T.heatColors = function (h) {
     var s = h.s || {}, sids = Object.keys(s).sort(function (a, b) { return (s[a].o || 0) - (s[b].o || 0) || (a < b ? -1 : 1); }), used = {}, out = {};
     sids.forEach(function (sid) { var c = s[sid].c; if (c && T.colorInfo(c) && !used[c]) { out[sid] = c; used[c] = 1; } });
